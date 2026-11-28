@@ -543,7 +543,7 @@ function renderStart(){const all=[...M.values()],im=all.filter(m=>m.kind==="imag
   const tip=$("#tipOri");tip.hidden=!(p&&l);if(p&&l)tip.textContent="💡 יש כאן "+p+" לאורך ו-"+l+" לרוחב. קליפ יוצא הכי יפה כשכולם באותו כיוון, אבל אל דאגה: אני משלים רקע מתאים לכל תמונה שלא מתאימה.";
   chipRow($("#styleC"),Object.entries(STYLES).map(([k,s])=>[k,s.n]),P.style,k=>{P.style=k;renderStart()});
   chipRow($("#ratioC"),Object.entries(RATIO_N),startRatio,k=>{startRatio=k;renderStart()});
-  $("#go").disabled=!(im+vi);$("#resume").hidden=!P.clips.length;renderProjects()}
+  $("#go").disabled=!(im+vi);$("#eyeB").hidden=!(im+vi)||$("#start").hidden;$("#resume").hidden=!P.clips.length;renderProjects()}
 let startRatio="auto";
 async function removeMedia(id){const m=M.get(id);if(!m)return;M.delete(id);URL.revokeObjectURL(m.url);idb("files","readwrite",s=>s.delete(id));
   P.clips=P.clips.filter(c=>c.m!==id);P.tracks=P.tracks.filter(t=>t.m!==id);saveSoon();renderStart()}
@@ -571,7 +571,7 @@ function renderProjects(){const cur=PIDX.find(x=>x.id===PID);$("#projB").textCon
 $("#projB").onclick=()=>{const b=$("#projBox");b.hidden=!b.hidden;if(!b.hidden)saveNow().then(renderProjects)};
 $("#newB").onclick=()=>{if(!M.size){toast("זה כבר קליפ חדש וריק. בחר קבצים כדי להתחיל");return}newClip()};
 $("#clearB").onclick=()=>{if(!M.size&&!P.clips.length)return;if(PIDX.find(x=>x.id===PID))delProject(PID,"למחוק את הקליפ הפתוח עם כל התמונות, הסרטונים והשירים שלו? שאר הקליפים השמורים לא ייפגעו. אי אפשר לבטל את זה.");else{if(confirm("לנקות את כל הקבצים שבחרת?")){filesOf(PID).then(r=>idb("files","readwrite",s=>{for(const[k]of r)s.delete(k)}));const st=P.style;unload();P=newProject();P.style=st;renderStart()}}};
-function show(scr){libStop();$("#start").hidden=scr!=="start";$("#edit").hidden=scr!=="edit";if(scr==="edit"){if(sel<0&&P.clips.length)sel=0;fitCanvas();changed(true)}else{if(playing)pause();closeSheet();renderStart()}}
+function show(scr){libStop();$("#eyeB").hidden=scr!=="start"||![...M.values()].some(m=>m.kind!=="audio");$("#start").hidden=scr!=="start";$("#edit").hidden=scr!=="edit";if(scr==="edit"){if(sel<0&&P.clips.length)sel=0;fitCanvas();changed(true)}else{if(playing)pause();closeSheet();renderStart()}}
 
 /* ---------- קנבס ---------- */
 function fitCanvas(){const oa=outAspect(),sh=720;let w,h;if(oa>=1){h=sh;w=Math.round(sh*oa/2)*2}else{w=sh;h=Math.round(sh/oa/2)*2}
@@ -775,6 +775,26 @@ async function doExport(q){layout();const total=L.total,oa=outAspect(),fps=30;le
   const share=async()=>{try{const f=new File([blob],name,{type:"video/mp4"});await navigator.share({files:[f]})}catch(e){if(e&&e.name!=="AbortError")save()}};
   busy("🎉 הקליפ מוכן!",fmt(total)+" · "+(blob.size/1048576).toFixed(1)+" MB · "+w+"×"+h,[["📤 שתף",share,1],["💾 שמור שוב",save],["סגור",busyOff]]);$("#bar").hidden=true;window.__lastExport=blob;save()}
 
+/* ---------- תצוגה מקדימה צפה ---------- */
+let pvTmp=null,pvRaf=0,pvOpen=false;
+function pvFit(){const st=$("#pvStage"),oa=outAspect(),bw=st.clientWidth,bh=st.clientHeight;let w=bw,h=w/oa;if(h>bh){h=bh;w=h*oa}cv.style.width=Math.floor(w)+"px";cv.style.height=Math.floor(h)+"px"}
+function pvLoop(){cancelAnimationFrame(pvRaf);const f=()=>{if(!pvOpen)return;const t=playing?now():pos;$("#pvTm").textContent=fmt(t)+" / "+fmt(L.total);if(!pvSeeking)$("#pvSeek").value=L.total?Math.round(t/L.total*1000):0;$("#pvPlay").textContent=playing?"⏸":"▶";pvRaf=requestAnimationFrame(f)};pvRaf=requestAnimationFrame(f)}
+let pvSeeking=false;
+function pvBuild(){P.ratio=startRatio;autoBuild(false);layout()}
+async function openPreview(){if(pvOpen)return;if(![...M.values()].some(m=>m.kind!=="audio"))return;libStop();
+  if(!P.clips.length){pvTmp=snap();pvBuild();$("#pvNote").textContent="כך ייראה הקליף לפי הסגנון שבחרת. כל ערבוב בוחר מעברים חדשים.";$("#pvShuffle").hidden=false;$("#pvGo").textContent="✨ זה הקליף, לעריכה"}
+  else{pvTmp=null;layout();$("#pvNote").textContent="זה הקליף שבעריכה, בדיוק כפי שייצא.";$("#pvShuffle").hidden=true;$("#pvGo").textContent="✏️ לעריכת הקליף"}
+  pvOpen=true;$("#pv").hidden=false;$("#pvStage").appendChild(cv);fitCanvas();pvFit();pos=0;redraw();pvLoop();await play()}
+function closePreview(keep){if(!pvOpen)return;pause();pvOpen=false;cancelAnimationFrame(pvRaf);$("#pv").hidden=true;$("#stage").appendChild(cv);
+  if(pvTmp&&!keep){P=JSON.parse(pvTmp);layout()}pvTmp=null;pos=0;fitCanvas();renderStart()}
+$("#eyeB").onclick=openPreview;
+$("#pvClose").onclick=()=>closePreview(false);
+$("#pv").addEventListener("click",e=>{if(e.target.id==="pv")closePreview(false)});
+$("#pvPlay").onclick=()=>playing?pause():play();
+$("#pvSeek").oninput=()=>{pvSeeking=true;if(playing)pause();pos=$("#pvSeek").value/1000*L.total;layout();prepare(pos);drawFrame(pos)};$("#pvSeek").onchange=()=>{pvSeeking=false;redraw()};
+$("#pvShuffle").onclick=()=>{pause();P=JSON.parse(pvTmp);pvBuild();fitCanvas();pvFit();pos=0;play()};
+$("#pvGo").onclick=()=>{const wasTmp=!!pvTmp;closePreview(true);if(wasTmp){undo=[];redo=[];sel=0}show("edit");if(wasTmp)toast("הקליף מוכן לעריכה")};
+addEventListener("resize",()=>{if(pvOpen)pvFit()});
 /* ---------- חיבורים ---------- */
 let pickInto=false;
 function pickFiles(into,accept){pickInto=into;const p=$("#pick");p.accept=accept||"image/*,video/*,audio/*";p.value="";p.click()}
@@ -808,7 +828,7 @@ cv.onclick=()=>{if(vizEdit)return;playing?pause():play()};
   for(const ev of["pointerup","pointercancel"])cv.addEventListener(ev,e=>{pts.delete(e.pointerId);d0=0;if(pts.size===1){const q=rel([...pts.values()][0]),z=VZ();off=[z.x-q[0],z.y-q[1]]}})}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&playing)pause()});
 /* כפתור "חזרה" באנדרואיד */
-window.__klipBack=()=>{if(!$("#sheet").hidden){closeSheet();return true}if(!$("#edit").hidden&&!exporting){show("start");return true}return false};
+window.__klipBack=()=>{if(pvOpen){closePreview(false);return true}if(!$("#sheet").hidden){closeSheet();return true}if(!$("#edit").hidden&&!exporting){show("start");return true}return false};
 /* קבצים ששותפו אל האפליקציה */
 window.__klipAddFiles=f=>addFiles(f,!$("#edit").hidden);
 

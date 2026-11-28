@@ -113,7 +113,22 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
 .tool i .i3{width:34px;height:34px;margin:0;vertical-align:0}
 .tool i{height:36px;display:grid!important;place-items:center}
 .ic .i3{width:28px;height:28px;margin:0;vertical-align:0}
-.trk .i3{width:40px;height:40px;vertical-align:middle}
+.trk>span>.i3{width:40px;height:40px;vertical-align:middle}
+.q .i3{width:22px;height:22px;margin:0;vertical-align:-.35em}
+.th .x .i3{width:13px;height:13px;margin:0;vertical-align:-.15em}
+#eyeB{position:fixed;left:16px;bottom:calc(22px + env(safe-area-inset-bottom));z-index:30;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--a1),var(--a2));box-shadow:0 8px 24px #8b5cf688,0 3px 0 #0007,inset 0 2px 0 #fff4;animation:eyeIn .35s ease}
+#eyeB:active{transform:scale(.93)}
+@keyframes eyeIn{from{transform:scale(.4);opacity:0}}
+#pv{position:fixed;inset:0;z-index:45;background:#07060ecc;backdrop-filter:blur(10px);display:grid;place-items:center;padding:16px}
+#pv .box{width:100%;max-width:560px;background:var(--card);border-radius:22px;padding:12px;box-shadow:0 20px 60px #000c;border:1px solid var(--line)}
+#pv .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#pv .hd b{flex:1;font-size:17px}
+#pvStage{display:grid;place-items:center;height:min(62vh,560px);background:#000;border-radius:14px;overflow:hidden}
+#pvStage canvas{border-radius:0!important;box-shadow:none!important}
+#pv .tp{display:flex;align-items:center;gap:10px;margin:10px 2px 4px;direction:ltr}
+#pvPlay{width:44px;height:44px;border-radius:50%;color:#fff;flex:none;font-size:18px}
+#pvTm{font-size:13px;color:var(--mut);min-width:84px;text-align:center;font-variant-numeric:tabular-nums}
+#pv .note{font-size:12.5px;color:var(--mut);text-align:center;margin:2px 0 8px}
 .trth{width:38px;height:38px;border-radius:9px;display:block;margin:0 auto 4px;object-fit:cover}
 .gridc .chip:has(.trth){padding:6px 4px;font-size:13px}
 .trb{width:30px;height:30px;padding:0;overflow:hidden}
@@ -139,7 +154,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 עדכן עכשיו</button>
-  <div class="ver">גרסה 0.10.1 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.11.0 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -170,6 +185,14 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <div id="busyBtns"></div>
 </div></div>
 <div id="intro" hidden><video playsinline preload="auto"></video><div class="sk"><button id="introSnd">🔊 עם קול</button><button id="introSkip">דלג ›</button></div></div>
+<button id="eyeB" hidden title="תצוגה מקדימה"><svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z" fill="#fff" fill-opacity=".18" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="4.2" fill="#fff"/><circle cx="12" cy="12" r="2" fill="#7c3aed"/><circle cx="13.3" cy="10.7" r=".8" fill="#fff"/></svg></button>
+<div id="pv" hidden><div class="box">
+  <div class="hd"><b>תצוגה מקדימה</b><button class="q" id="pvClose">✕</button></div>
+  <div id="pvStage"></div>
+  <div class="tp"><button id="pvPlay" class="grad">⏸</button><input type="range" id="pvSeek" min="0" max="1000" value="0"><div id="pvTm">0:00</div></div>
+  <div class="note" id="pvNote"></div>
+  <div style="display:flex;gap:8px"><button class="btn sm" id="pvShuffle" style="flex:1">🎲 ערבב שוב</button><button class="btn pri sm" id="pvGo" style="flex:1.4">✨ זה הקליף, לעריכה</button></div>
+</div></div>
 <div id="toast"></div>
 <input type="file" id="pick" multiple accept="image/*,video/*,audio/*" hidden>
 <script>/*__MP4MUXER__*/</script>
