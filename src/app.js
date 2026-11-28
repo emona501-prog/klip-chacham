@@ -70,7 +70,7 @@ let sel=-1,playing=false,pos=0,t0=0,exporting=false;
 let L={s:[],T:[],total:0};
 
 /* ---------- אייקונים תלת־ממדיים במקום אימוג'י ---------- */
-const ICO={"➕":"add","🆕":"newclip","🎲":"dice","📐":"ratio","🎵":"music","📊":"viz","⏱️":"dur","⏱":"dur","✂️":"split","✂":"split","🔀":"trans","🖼️":"bg","🖼":"bg","🎚️":"adj","🎚":"adj","🔮":"filt","🪄":"fx","🎥":"mot","⏩":"speed","🔊":"vol","⟳":"rot","⇋":"flip","⧉":"dup","🗑️":"del","🗑":"del","⬇️":"export","🏠":"home","📁":"folder","💿":"libs","🔄":"update",
+const ICO={"➕":"add","🆕":"newclip","🎲":"dice","📐":"ratio","🎵":"music","📊":"viz","⏱️":"dur","⏱":"dur","✂️":"split","✂":"split","🔀":"trans","🖼️":"bg","🖼":"bg","🎚️":"adj","🎚":"adj","🔮":"filt","🪄":"fx","🎥":"mot","⏩":"speed","🔊":"vol","🗣️":"vol","🗣":"vol","⟳":"rot","⇋":"flip","⧉":"dup","🗑️":"del","🗑":"del","⬇️":"export","🏠":"home","📁":"folder","💿":"libs","🔄":"update",
  "🎬":"clapper","✨":"sparkles","📤":"share","💾":"save","🔇":"mute","✏️":"pencil","✏":"pencil","↩️":"back","↩":"back","💡":"bulb","🌐":"globe","⭐":"star","🎼":"clef","🌿":"leaf","🎉":"party","⚡":"bolt","🕯️":"candle","🕯":"candle","💖":"heart","💜":"heart","🧒":"bear","😂":"jack","📺":"tv","🍃":"leafnote","💥":"burst","🎻":"violin","📻":"radio","💧":"drop","🪞":"mirror","🎨":"palette","⛶":"expand","↶":"undo","↷":"redo","✕":"close","🎞️":"clapper","🎞":"clapper","⏪":"back","🔉":"vol","📥":"export"};
 const TXT_RE=/([▶◀↗↔⬆⬇⏺⏸↑➜])(?!\uFE0E)\uFE0F?/g;
 const ICO_RE=new RegExp("("+Object.keys(ICO).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")\uFE0F?","g");
@@ -521,7 +521,7 @@ const mG=()=>P.opts.mute?0:(P.opts.mvol==null?1:P.opts.mvol);
 const vG=()=>P.opts.mute?0:(P.opts.vvol==null?1:P.opts.vvol);
 const effV=c=>c.rev?0:clamp((c.vol||0)*vG(),0,1);
 function gainAt(s,x){return envAt(s,x)*s.vol*mG()}
-function scheduleMusic(ctx,dest,from,base,total,keep){for(const s of musicSegs(total)){if(s.at+s.dur<=from+.01)continue;const rel=Math.max(0,from-s.at),when=base+s.at+rel;
+function scheduleMusic(ctx,dest,from,base,total,keep){dest=duckNode(ctx,dest,from,base);for(const s of musicSegs(total)){if(s.at+s.dur<=from+.01)continue;const rel=Math.max(0,from-s.at),when=base+s.at+rel;
     const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=s.m.buf;src.connect(g);g.connect(dest);
     g.gain.setValueAtTime(gainAt(s,rel),when);for(const x of[s.fi,s.dur-s.fo,s.dur])if(x>rel+.001)g.gain.linearRampToValueAtTime(gainAt(s,x),base+s.at+x);
     src.start(when,s.off+rel,s.dur-rel);if(keep)keep.push(src)}}
@@ -560,7 +560,7 @@ function renderStart(){const all=[...M.values()],im=all.filter(m=>m.kind==="imag
   chipRow($("#ratioC"),Object.entries(RATIO_N),startRatio,k=>{startRatio=k;renderStart()});
   $("#lenSec").hidden=!vi;chipRow($("#lenC"),[["short","✂️ מקוצר חכם"],["full","🎬 מלא, באורך המקורי"]],P.opts.full?"full":"short",k=>{P.opts.full=k==="full";saveSoon();renderStart()});
   $("#dragTip").hidden=(im+vi)<2;
-  chipRow($("#vmodeC"),[["auto","🎵 אוטומטי"],["on","🔊 עם קול"],["off","🔇 בלי קול"]],P.opts.vmode||"auto",k=>{P.opts.vmode=k;P.vm={};P.clips.forEach(c=>{if(isVid(c))c.vol=defVol(media(c))});saveSoon();renderStart()});
+  chipRow($("#vmodeC"),[["auto","🎵 אוטומטי + רגעי דיבור"],["on","🔊 עם קול"],["off","🔇 בלי קול"]],P.opts.vmode||"auto",k=>{P.opts.vmode=k;P.vm={};P.clips.forEach(c=>{if(isVid(c))c.vol=defVol(media(c))});saveSoon();renderStart()});
   $("#go").disabled=!(im+vi);$("#eyeB").hidden=!(im+vi)||$("#start").hidden;$("#resume").hidden=!P.clips.length;renderProjects()}
 let startRatio="auto";
 async function removeMedia(id){const m=M.get(id);if(!m)return;M.delete(id);URL.revokeObjectURL(m.url);idb("files","readwrite",s=>s.delete(id));
@@ -760,6 +760,7 @@ function mixSheet(focus){curOpen={id:"t:mix",f:()=>mixSheet(focus)};const b=shee
     hd("עוצמה כללית");
     if(P.tracks.length)slider(b,"🎵 מוזיקה",0,1,.01,P.opts.mvol==null?1:P.opts.mvol,x=>Math.round(x*100)+"%",x=>{P.opts.mvol=x;live()});
     if(vids.length)slider(b,"🎬 סרטונים",0,1,.01,P.opts.vvol==null?1:P.opts.vvol,x=>Math.round(x*100)+"%",x=>{P.opts.vvol=x;live()});
+    if(P.tracks.length&&P.clips.some(c=>c.duck))slider(b,"🗣️ מוזיקה ברגעי דיבור",0,.6,.01,duckLv(),x=>Math.round(x*100)+"%",x=>{P.opts.duck=x;live()});
     if(!vids.length){const n=el("div","row");n.style.cssText="font-size:13.5px;color:var(--mut)";n.textContent="אין סרטונים בקליף, ולכן יש כאן רק את המוזיקה.";b.appendChild(n);return}
     hd("כל סרטון בנפרד");
     for(const m of vids){const cs=P.clips.filter(c=>c.m===m.id),v=cs[0].vol||0,r=el("div","trk");if(m.id===focus)r.style.outline="2px solid var(--a2)";
@@ -767,7 +768,9 @@ function mixSheet(focus){curOpen={id:"t:mix",f:()=>mixSheet(focus)};const b=shee
       const mb=el("button","q",v>0?"🔊":"🔇");mb.onclick=()=>{setMediaVol(m.id,v>0?0:1);live();draw()};
       const sl=el("input");sl.type="range";sl.min=0;sl.max=1;sl.step=.01;sl.value=v;sl.style.cssText="flex:1;direction:ltr";const vl=el("small",null,Math.round(v*100)+"%");
       sl.oninput=()=>{setMediaVol(m.id,+sl.value);vl.textContent=Math.round(sl.value*100)+"%";mb.textContent=+sl.value>0?"🔊":"🔇";iconize(mb);live()};
-      r.append(im,mb,sl,vl);b.appendChild(r);if(m.id===focus)setTimeout(()=>r.scrollIntoView({block:"nearest"}),50)}
+      const dk=cs.some(c=>c.duck),db=el("button","q",dk?"🗣️ דיבור ✓":"🗣️ דיבור");db.title="רגע דיבור: המוזיקה יורדת בזמן הסרטון הזה";db.style.cssText="width:auto;padding:0 8px;font-size:12px;"+(dk?"background:var(--a2);color:#fff":"");db.onclick=()=>{cs.forEach(c=>{c.duck=!dk;if(!dk&&!(c.vol>0))c.vol=1});if(!dk)setMediaVol(m.id,Math.max(cs[0].vol||0,1));live();draw();toast(dk?"הוסר רגע הדיבור":"🗣️ בזמן הסרטון הזה המוזיקה תרד ונשמע אותו",3000)};
+      r.append(im,mb,db,sl,vl);b.appendChild(r);if(m.id===focus)setTimeout(()=>r.scrollIntoView({block:"nearest"}),50)}
+    if(P.tracks.length){const n=el("div","row");n.style.cssText="font-size:12.5px;color:var(--mut)";n.textContent="🗣️ דיבור = רגע שבו המוזיקה יורדת בעדינות, שומעים את הסרטון, ואז המוזיקה חוזרת.";b.appendChild(n)}
     if(P.clips.some(c=>c.rev)){const n=el("div","row");n.style.cssText="font-size:12.5px;color:var(--mut)";n.textContent="סרטון שמתנגן הפוך תמיד שקט.";b.appendChild(n)}};
   draw();mixSheet.draw=draw}
 /* ---------- ייצוא ---------- */
@@ -784,7 +787,7 @@ async function pickVideoCfg(w,h,br){if(typeof VideoEncoder==="undefined")return 
     try{const r=await VideoEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx}}catch(e){}}return null}
 async function pickAudioCfg(){if(typeof AudioEncoder==="undefined")return null;for(const[codec,mx]of[["mp4a.40.2","aac"],["opus","opus"]]){const cfg={codec,sampleRate:48000,numberOfChannels:2,bitrate:160000};try{const r=await AudioEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx}}catch(e){}}return null}
 async function mixAudio(total,note){const vids=P.clips.map((c,i)=>({c,i})).filter(x=>isVid(x.c)&&effV(x.c)>0);if(!P.tracks.length&&!vids.length)return null;
-  for(const{c}of vids){const m=media(c);if(m.abuf===undefined){note("קורא את הקול של הסרטונים…");try{const oc=new OfflineAudioContext(2,1,48000);m.abuf=await oc.decodeAudioData(await m.file.arrayBuffer())}catch(e){m.abuf=null}}}
+  for(const{c}of vids){const m=media(c);if(m.abuf===undefined){note("קורא את הקול של הסרטונים…");await vAudio(m)}}
   const oc=new OfflineAudioContext(2,Math.ceil(total*48000),48000);scheduleMusic(oc,oc.destination,0,0,total);
   for(const{c,i}of vids){const m=media(c);if(!m.abuf)continue;const src=oc.createBufferSource(),g=oc.createGain();src.buffer=m.abuf;src.playbackRate.value=c.speed;src.connect(g);g.connect(oc.destination);
     const s=L.s[i],d=cdur(c),fi=Math.max(.03,i>0?L.T[i-1]:0),fo=Math.max(.03,L.T[i]||0);const ev=effV(c);g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(ev,s+fi);g.gain.setValueAtTime(ev,Math.max(s+fi,s+d-fo));g.gain.linearRampToValueAtTime(0,s+d);
@@ -855,7 +858,32 @@ async function smartCreate(){if(P.clips.length&&!confirm("ליצור קליף ח
   if(!own.length){busy("בוחר מנגינה מתאימה…","");$("#bar").hidden=true;let pool=LIB.filter(t=>t.cat===st.cat);if(!pool.length)pool=LIB;const t=pool[Math.floor(Math.random()*pool.length)];
     try{const r=await fetch("music/"+t.id+".mp3");if(!r.ok)throw 0;const m=await importFile(new File([await r.blob()],t.n,{type:"audio/mpeg",lastModified:Date.now()}),null,true);P.autoTune=m.id}
     catch(e){toast("לא הצלחתי להוריד מנגינה, הקליף נבנה בלי מוזיקה",4000)}busyOff()}
+  if((P.opts.vmode||"auto")==="auto"&&[...M.values()].some(m=>m.kind==="video"&&m.abuf===undefined)){busy("מקשיב לסרטונים…","מחפש רגעים שמדברים בהם");await scanTalk(n=>busyP(0,n));busyOff()}
   undo=[];redo=[];P.ratio=startRatio;autoBuild(false);const sum=smartRefine(P.style,prm);sel=0;pos=0;show("edit");saveSoon();smartSummary(sum)}
+/* ---------- רגעי דיבור: המוזיקה יורדת ושומעים את הסרטון ---------- */
+const duckLv=()=>P.opts.duck==null?.12:P.opts.duck;
+function duckPlan(){const out=[];if(!P.clips.length)return out;P.clips.forEach((c,i)=>{if(c.duck&&isVid(c)&&effV(c)>0){const s=L.s[i]+(i>0?L.T[i-1]*.4:0),e=L.s[i]+cdur(c)-(L.T[i]||0)*.4;if(e-s>.8){const z=out[out.length-1];if(z&&s-z[1]<1.2)z[1]=e;else out.push([s,e])}}});return out}
+function duckPts(){const lv=duckLv(),pts=[[0,1]];for(const[s,e]of duckPlan()){pts.push([Math.max(0,s-.35),1],[s+.25,lv],[Math.max(s+.25,e-.25),lv],[e+.7,1])}return pts}
+function duckAt(t,pts){for(let i=pts.length-1;i>=0;i--)if(pts[i][0]<=t){const a=pts[i],b=pts[i+1];if(!b)return a[1];return a[1]+(b[1]-a[1])*clamp((t-a[0])/Math.max(1e-3,b[0]-a[0]),0,1)}return 1}
+function duckNode(ctx,dest,from,base){const g=ctx.createGain();g.connect(dest);const pts=duckPts();g.gain.setValueAtTime(duckAt(from,pts),base+from);for(const[t,v]of pts)if(t>from+.001)g.gain.linearRampToValueAtTime(v,base+t);return g}
+async function vAudio(m){if(m.abuf===undefined){try{if(m.file.size>250e6)throw 0;const oc=new OfflineAudioContext(1,1,48000);m.abuf=await oc.decodeAudioData(await m.file.arrayBuffer())}catch(e){m.abuf=null}}return m.abuf}
+// מעטפת קול כל 50ms
+function speechEnv(m){if(m.senv!==undefined)return m.senv;const b=m.abuf;if(!b)return m.senv=null;const sr=b.sampleRate,h=Math.floor(sr/20),n=Math.floor(b.length/h),a=b.getChannelData(0),o=new Float32Array(n);
+  for(let i=0;i<n;i++){let s=0,c=0;for(let j=i*h;j<(i+1)*h;j+=4){s+=a[j]*a[j];c++}o[i]=Math.sqrt(s/Math.max(1,c))}return m.senv=o}
+// ציון "יש כאן דיבור/קול חי" בחלון [a,b] — קול חזק מספיק שעולה ויורד כמו הברות
+function talkScore(m,a,b){const e=speechEnv(m);if(!e||!e.length)return 0;const i0=Math.max(0,Math.floor(a*20)),i1=Math.min(e.length,Math.ceil(b*20));if(i1-i0<10)return 0;
+  let s=0,s2=0,act=0;for(let i=i0;i<i1;i++){s+=e[i];s2+=e[i]*e[i];if(e[i]>.012)act++}const n=i1-i0,mu=s/n,sd=Math.sqrt(Math.max(0,s2/n-mu*mu)),cv=sd/Math.max(1e-4,mu),fr=act/n;
+  if(mu<.008||fr<.3)return 0;return clamp(fr,0,1)*clamp((cv-.25)/.6,0,1)*clamp(mu/.04,.3,1)}
+function bestTalkWin(m,len){const e=speechEnv(m);if(!e)return 0;const W=Math.round(len*20);if(e.length<=W)return 0;let best=0,bi=0;for(let i=0;i+W<=e.length;i+=5){const sc=talkScore(m,i/20,(i+W)/20);if(sc>best){best=sc;bi=i}}return bi/20}
+async function scanTalk(note){const vids=[...M.values()].filter(m=>m.kind==="video"&&m.abuf===undefined);for(let i=0;i<vids.length;i++){note&&note("מקשיב לסרטונים… "+(i+1)+"/"+vids.length);await vAudio(vids[i]);speechEnv(vids[i])}}
+function pickTalk(prm,sum){if(!P.tracks.length||(P.opts.vmode||"auto")!=="auto"||prm.talk===0)return;const n=P.clips.length;
+  const cand=P.clips.map((c,i)=>({c,i})).filter(x=>isVid(x.c)&&media(x.c).abuf&&media(x.c).dur>=2.5).map(x=>{const m=media(x.c);const sc=talkScore(m,0,m.dur);return{...x,sc}}).filter(x=>x.sc>.18).sort((a,b)=>b.sc-a.sc);
+  const max=prm.talk>1?cand.length:Math.max(1,Math.round(n/4));const used=new Set();let k=0;
+  for(const x of cand){if(k>=max)break;if(used.has(x.i-1)||used.has(x.i+1))continue;if(x.i===0&&n>2)continue;const c=x.c,m=media(c);
+    c.speed=1;c.rev=false;if(!P.opts.full){const len=clamp(m.dur,3,7);c.a=bestTalkWin(m,len);c.b=Math.min(m.dur,c.a+len)}
+    c.duck=true;c.vol=1;if(c.fx!=="none"&&!/^(fadeIn|whiteIn|irisOut|fadeOut|whiteOut)$/.test(c.fx))c.fx="none";
+    if(x.i>0){const pv=P.clips[x.i-1];pv.tr={t:"fade",d:Math.max(.5,pv.tr.d)}}c.tr={t:"fade",d:Math.max(.5,c.tr.d)};used.add(x.i);k++}
+  sum.talk=k}
 /* ---------- מנוע הקליף החכם ---------- */
 const RX={
   calm:{min:3,bpi:8,soft:["fade","blur","memory","glow","leak","ink","drop","white","flood"],strong:["circle","cover","page","rotY"],pulse:[],amb:["bokeh","leak"],pulseP:0,ambP:.15,mk:.7,filt:"story",slow:[.35,.6],fast:[0,1],rev:0,trB:2,viz:["wave","silver"]},
@@ -895,6 +923,8 @@ const LEX=[
   [["דיסקו","אורות","לייזר","לייזרים"],{amb:"disco"},"אורות דיסקו"],
   [["סרט ישן"],{amb:"oldfilm"},"סרט ישן"],
   [["vhs","וידאו ישן"],{amb:"vhs"},"וידאו ישן"],
+  [["בלי דיבור","רק מוזיקה","בלי קול"],{talk:0},"רק מוזיקה, בלי רגעי דיבור"],
+  [["דיבור","מדבר","מדברת","מדברים","שומעים","קולות","צוחק","צוחקים","שר","שרים"],{talk:2},"יותר רגעי דיבור"],
   [["פמפום","מפמפם","פועם","פעימות","בס","באס","דופק","בומים"],{pulse:2},"פמפום על הביט"],
   [["גלי קול","גלים","אקולייזר","גלי מוזיקה"],{viz:1},"גלי קול"],
   [["בלי אפקטים","בלי אפקט","נקי","פשוט","מינימלי"],{noFx:1},"בלי אפקטים"],
@@ -902,10 +932,10 @@ const LEX=[
   [["הילוך מהיר","מואץ","מהירות"],{fast:3},"הילוך מהיר"],
   [["הפוך","הפוכה","ריוורס","אחורה","רוורס"],{rev:4},"הרצה לאחור"]
 ];
-function parsePrompt(txt){const r={style:"",pace:1,filt:"",amb:[],tr:[],pulse:1,viz:0,noFx:0,slow:1,fast:1,rev:1,tags:[]};
+function parsePrompt(txt){const r={talk:1,style:"",pace:1,filt:"",amb:[],tr:[],pulse:1,viz:0,noFx:0,slow:1,fast:1,rev:1,tags:[]};
   let t=" "+String(txt||"").toLowerCase().replace(/[^֐-׿a-z0-9' ]+/g," ").replace(/\s+/g," ")+" ";if(!t.trim())return r;
   const vote={},hit=(e)=>{const a=e[1];if(a.st)vote[a.st]=(vote[a.st]||0)+1;if(a.pace)r.pace=a.pace;if(a.filt)r.filt=a.filt;if(a.amb&&!r.amb.includes(a.amb))r.amb.push(a.amb);if(a.tr)r.tr.push(a.tr);
-    if(a.pulse)r.pulse=a.pulse;if(a.viz)r.viz=1;if(a.noFx)r.noFx=1;if(a.slow)r.slow=a.slow;if(a.fast)r.fast=a.fast;if(a.rev)r.rev=a.rev;if(e[2]&&!r.tags.includes(e[2]))r.tags.push(e[2])};
+    if(a.pulse)r.pulse=a.pulse;if(a.viz)r.viz=1;if(a.noFx)r.noFx=1;if(a.slow)r.slow=a.slow;if(a.fast)r.fast=a.fast;if(a.rev)r.rev=a.rev;if(a.talk!=null)r.talk=a.talk;if(e[2]&&!r.tags.includes(e[2]))r.tags.push(e[2])};
   // ביטויים של כמה מילים קודם, ומוחקים אותם מהטקסט
   for(const e of LEX)for(const k of e[0])if(k.includes(" ")){const re=new RegExp(" [והבלמשכ]?"+k+" ","g");if(re.test(t)){hit(e);t=t.replace(re," ")}}
   const toks=t.trim().split(" ").filter(Boolean);
@@ -954,6 +984,7 @@ function smartRefine(sk,prm){prm=prm||parsePrompt("");const st=STYLES[sk]||STYLE
   if(n){const a=P.clips[0];if(a.fx==="none")a.fx=sk==="energy"||sk==="funny"?"whiteIn":"fadeIn";if(n>1&&st.end){const z=P.clips[n-1];z.fx=st.end;z.tr={t:"fade",d:.5}}}
   // גלי קול
   const vz=VZ();if(prm.viz){vz.type=R.viz[0];vz.col=prm.filt==="gold"?"gold":R.viz[1];sum.viz=(VIZ_T.find(x=>x[0]===vz.type)||[])[1]+" · "+(VIZ_C.find(x=>x[0]===vz.col)||[])[1]}else if(P.smart.vizOn)vz.type="none";P.smart.vizOn=!!prm.viz;
+  P.clips.forEach(c=>{if(c.duck)c.duck=false});pickTalk(prm,sum);
   fitToMusic(st,true);return sum}
 function smartSummary(sum){curOpen={id:"smartsum",f:()=>smartSummary(sum)};const b=sheet("✨ כך בניתי את הקליף","אפשר לנגן, לבקש גרסה אחרת, או לשנות כל דבר בעצמך.");
   const trN=Object.keys(sum.tr).map(k=>(TR.find(x=>x[0]===k)||[,k])[1]),fxN=Object.keys(sum.fx).map(k=>(FX.find(x=>x[0]===k)||[,k])[1]);
@@ -961,6 +992,7 @@ function smartSummary(sum){curOpen={id:"smartsum",f:()=>smartSummary(sum)};const
     ["🎵 מנגינה",sum.tune?sum.tune+(sum.bpm?" · "+sum.bpm+" פעימות לדקה":""):"בלי מוזיקה"],["⏱️ קצב החיתוכים",sum.pace<1?"מהיר, על כל ביט":sum.pace>1?"איטי ונינוח":"לפי הביט של השיר"],
     ["🔀 מעברים",trN.slice(0,8).join(", ")+(trN.length>8?" ועוד":"")],["✨ אפקטים",fxN.length?fxN.join(", "):"בלי אפקטים"],
     (sum.slow||sum.fast||sum.rev)?["🎬 מהירות סרטונים",[sum.slow?sum.slow+" בהילוך איטי":"",sum.fast?sum.fast+" בהילוך מהיר":"",sum.rev?sum.rev+" לאחור":""].filter(Boolean).join(" · ")]:null,
+    sum.talk?["🗣️ רגעי דיבור",sum.talk+" · המוזיקה יורדת, שומעים את הסרטון, והמוזיקה חוזרת"]:null,
     ["🖼️ פילטר",sum.filt],sum.viz?["🎚️ גלי קול",sum.viz]:null].filter(Boolean);
   for(const[k,v]of lines){const r=el("div","row");r.style.cssText="display:block;margin:6px 0;font-size:14.5px;line-height:1.45";const s=el("b","",k+": ");r.appendChild(s);r.appendChild(document.createTextNode(v));b.appendChild(r)}
   btnRow(b,[["▶ נגן",()=>{closeSheet();pos=0;play()},1],["🎲 גרסה אחרת",smartAgain],["✏️ ערוך בעצמי",()=>closeSheet()]])}
