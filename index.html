@@ -127,7 +127,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 בדיקת עדכון גרסה</button>
-  <div class="ver">גרסה 0.4.2 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.5.0 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -2218,7 +2218,7 @@ function musicSegs(total){const segs=[],n=P.tracks.length;if(!n||total<=0)return
 function beatGrid(total){const out=[];for(const s of musicSegs(total)){const bb=s.m.beats||[];for(const b of bb){if(b<s.off)continue;if(b>s.off+s.dur)break;out.push(s.at+b-s.off)}}return out.sort((a,b)=>a-b)}
 
 /* ---------- WebGL ---------- */
-const cv=$("#cv");let gl,PR={},TA,TB,TC,S1,S2,quad,vtex=[],curT=0;
+const cv=$("#cv");let gl,PR={},TA,TB,TC,S1,S2,quad,vtex=[],curT=0,vizTex=null,vizEdit=false;
 const VS="attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}";
 const FS_CLIP=`#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -2361,6 +2361,31 @@ else if(uFx==32){c=T(vec2(v.x<.5?v.x:1.-v.x,v.y));}
 else if(uFx==33){c=T(vec2(v.x,v.y<.5?v.y:1.-v.y));}
 else c=T(v);
 gl_FragColor=vec4(clamp(mix(T(v),c,uI),0.,1.),1.);}`;
+const FS_VIZ=`#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v;uniform sampler2D uV;uniform vec4 uR;uniform float uOA,uOp,uN,uT;uniform int uSt,uCo;
+vec3 pal(float h){return .5+.5*cos(6.2832*(h+vec3(0.,.33,.67)));}
+float val(float x){return texture2D(uV,vec2(clamp(x,0.01,.99),.5)).r;}
+vec3 colr(float x,float y){y=clamp(y,0.,1.);
+if(uCo==0)return y<.55?mix(vec3(.1,.9,.3),vec3(1.,.9,.1),y/.55):mix(vec3(1.,.9,.1),vec3(1.,.15,.1),(y-.55)/.45);
+if(uCo==1)return pal(x*.9+uT*.05);
+if(uCo==2)return mix(vec3(.72,.47,.08),vec3(1.,.94,.6),y)*(.9+.18*sin(x*37.+uT*2.5));
+if(uCo==3)return mix(vec3(.5,.54,.62),vec3(1.),y)*(.9+.14*sin(x*37.+uT*2.5));
+if(uCo==4)return mix(vec3(0.,.92,1.),vec3(1.,.12,.9),x);
+if(uCo==5)return mix(vec3(1.,.14,0.),vec3(1.,.96,.35),y);
+if(uCo==6)return vec3(1.);
+return mix(vec3(.55,.36,.96),vec3(.93,.28,.6),x);}
+void main(){vec2 q=(v-uR.xy)/uR.zw+.5;float a=0.;vec3 c=vec3(1.);bool inr=q.x>=0.&&q.x<=1.&&q.y>=0.&&q.y<=1.;
+if(uSt==5){vec2 p=(v-uR.xy)*vec2(uOA,1.)/uR.w;float r=length(p);float x=abs(fract(atan(p.x,-p.y)/6.2832)*2.-1.);float fx=x*uN;float i=floor(fx),f=fract(fx);float h=max(val((i+.5)/uN),.04);float r0=.26;a=step(.16,f)*step(f,.84)*step(r0,r)*step(r,r0+h*.24);c=colr(x,(r-r0)/.24);float ring=smoothstep(.012,.004,abs(r-r0+.012));a=max(a,ring);}
+else if(inr){
+if(uSt==0||uSt==4){float fx=q.x*uN;float i=floor(fx),f=fract(fx);float h=max(val((i+.5)/uN),.025);float yy=1.-q.y;a=step(.15,f)*step(f,.85)*step(yy,h);if(uSt==4)a*=step(.22,fract(yy*14.));c=colr((i+.5)/uN,yy);}
+else if(uSt==1){float fx=q.x*uN;float i=floor(fx),f=fract(fx);float h=max(val((i+.5)/uN),.03);float yy=abs(q.y-.5)*2.;a=step(.15,f)*step(f,.85)*step(yy,h);c=colr((i+.5)/uN,yy);}
+else if(uSt==2){float h=max(val(q.x),.02)*sin(3.14159*q.x);float yy=abs(q.y-.5)*2.;a=smoothstep(h+.03,h,yy)*.9;c=colr(q.x,yy/max(h,.05));}
+else{float tp=sin(3.14159*q.x);float y0=.5+val(q.x)*sin(q.x*uN*1.5+uT*5.)*.48*tp;float d=abs(q.y-y0)*uR.w;a=smoothstep(.007,.0025,d)+exp(-d*90.)*.55;c=colr(q.x,.5+abs(y0-.5));}}
+gl_FragColor=vec4(c,clamp(a,0.,1.)*uOp);}`;
 function prog(fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh)}
   gl.bindAttribLocation(p,0,"p");gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
   const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name]=gl.getUniformLocation(p,a.name)}return{p,u}}
@@ -2368,7 +2393,7 @@ function mkTex(){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.t
 function mkTarget(w,h){const tex=mkTex();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return{fb,tex,w,h}}
 function freeTarget(t){if(t){gl.deleteFramebuffer(t.fb);gl.deleteTexture(t.tex)}}
 function initGL(){gl=cv.getContext("webgl",{alpha:false,antialias:false,premultipliedAlpha:false,powerPreference:"high-performance"});if(!gl)throw new Error("המכשיר לא תומך בגרפיקה הנדרשת");
-  PR={clip:prog(FS_CLIP),cover:prog(FS_COVER),blur:prog(FS_BLUR),tr:prog(FS_TR),tr2:prog(FS_TR2),fx:prog(FS_FX)};
+  PR={clip:prog(FS_CLIP),cover:prog(FS_COVER),blur:prog(FS_BLUR),tr:prog(FS_TR),tr2:prog(FS_TR2),fx:prog(FS_FX),viz:prog(FS_VIZ)};vizTex=mkTex();
   quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   S1=mkTarget(96,96);S2=mkTarget(96,96);vtex=[mkTex(),mkTex()];TA=TB=TC=null;TX.clear();sizeTargets()}
 function sizeTargets(){if(TA&&TA.w===cv.width&&TA.h===cv.height)return;freeTarget(TA);freeTarget(TB);freeTarget(TC);TA=mkTarget(cv.width,cv.height);TB=mkTarget(cv.width,cv.height);TC=mkTarget(cv.width,cv.height)}
@@ -2434,7 +2459,33 @@ function drawFrame(t){if(!gl)return;sizeTargets();const f=frameAt(t);curT=t;
   if(!f){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);return}
   const A=P.clips[f.a];renderClip(A,f.t-L.s[f.a],TA,0);let k=0,p=0;
   if(f.b>=0){const B=P.clips[f.b];renderClip(B,f.t-L.s[f.b],TB,1);k=TRK[A.tr.t];if(k==null||k<0)k=0;p=f.p}
-  const pr=k>=19?PR.tr2:PR.tr,u=pr.u;pass(pr,null,cv.width,cv.height);bindTex(0,TA.tex,u.uA);bindTex(1,(f.b>=0?TB:TA).tex,u.uB);gl.uniform1f(u.uP,p);gl.uniform1f(u.uOA,cv.width/cv.height);gl.uniform1i(u.uT,k);quadDraw()}
+  const pr=k>=19?PR.tr2:PR.tr,u=pr.u;pass(pr,null,cv.width,cv.height);bindTex(0,TA.tex,u.uA);bindTex(1,(f.b>=0?TB:TA).tex,u.uB);gl.uniform1f(u.uP,p);gl.uniform1f(u.uOA,cv.width/cv.height);gl.uniform1i(u.uT,k);quadDraw();drawViz(t)}
+/* ---------- גלי קול: ניתוח המוזיקה וציור ---------- */
+const VIZ_T=[["none","בלי"],["bars","עמודות"],["mirror","עמודות כפולות"],["wave","גל"],["line","קו רדיו"],["led","נורות"],["circle","עיגול"]];
+const VIZ_C=[["classic","קלאסי"],["rainbow","צבעוני"],["gold","זהב"],["silver","כסף"],["neon","ניאון"],["fire","אש"],["white","לבן"],["brand","סגול"]];
+const VB=48;
+const VZ=()=>P.viz||(P.viz={type:"none",col:"classic",x:.5,y:.82,w:.86,h:.2,op:1,n:32});
+function specOf(m){if(m.spec)return m.spec;const buf=m.buf,sr=buf.sampleRate,N=1024,fps=30,hop=sr/fps,frames=Math.max(1,Math.floor((buf.length-N)/hop));
+  const a=buf.getChannelData(0),b=buf.numberOfChannels>1?buf.getChannelData(1):a,win=new Float32Array(N),cs=new Float32Array(N/2),sn=new Float32Array(N/2),rev=new Uint16Array(N);
+  for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/(N-1));for(let i=0;i<N/2;i++){cs[i]=Math.cos(2*Math.PI*i/N);sn[i]=-Math.sin(2*Math.PI*i/N)}
+  for(let i=0,bits=Math.log2(N);i<N;i++){let r=0;for(let k=0;k<bits;k++)r|=((i>>k)&1)<<(bits-1-k);rev[i]=r}
+  const edges=[];for(let k=0;k<=VB;k++)edges.push(Math.max(1,Math.min(N/2-1,Math.round(55*Math.pow(11000/55,k/VB)/sr*N))));
+  const re=new Float32Array(N),im=new Float32Array(N),data=new Float32Array(frames*VB);
+  for(let f=0;f<frames;f++){const o=Math.floor(f*hop);for(let i=0;i<N;i++){re[rev[i]]=(a[o+i]+b[o+i])*.5*win[i];im[rev[i]]=0}
+    for(let sz=2;sz<=N;sz<<=1){const h=sz>>1,st=N/sz;for(let i=0;i<N;i+=sz)for(let j=0,k=0;j<h;j++,k+=st){const xr=re[i+j+h]*cs[k]-im[i+j+h]*sn[k],xi=re[i+j+h]*sn[k]+im[i+j+h]*cs[k];re[i+j+h]=re[i+j]-xr;im[i+j+h]=im[i+j]-xi;re[i+j]+=xr;im[i+j]+=xi}}
+    for(let k=0;k<VB;k++){let lo=edges[k],hi=Math.max(lo+1,edges[k+1]),s2=0;for(let i=lo;i<hi;i++)s2+=Math.hypot(re[i],im[i]);data[f*VB+k]=Math.log10(1+s2/(hi-lo)*(1+k*.12))}}
+  for(let k=0;k<VB;k++){const col=[];for(let f=0;f<frames;f+=3)col.push(data[f*VB+k]);col.sort((x,y)=>x-y);const mx=col[Math.floor(col.length*.97)]||1e-6;let pv=0;
+    for(let f=0;f<frames;f++){let x=Math.min(1,data[f*VB+k]/mx);x=x*x;pv=Math.max(x,pv*.8);data[f*VB+k]=pv}}
+  return m.spec={fps,frames,data}}
+const vizBuf=new Uint8Array(VB);
+function drawViz(t){const z=P.viz;if(!z||z.type==="none"||!P.tracks.length)return;vizBuf.fill(0);
+  for(const s of musicSegs(L.total)){const rel=t-s.at;if(rel<0||rel>=s.dur)continue;const sp=specOf(s.m),f=Math.min(sp.frames-1,Math.floor((s.off+rel)*sp.fps)),g=Math.min(1,gainAt(s,rel)/Math.max(.05,s.vol*P.opts.mvol));
+    for(let k=0;k<VB;k++){const x=Math.round(sp.data[f*VB+k]*g*255);if(x>vizBuf[k])vizBuf[k]=x}}
+  const u=PR.viz.u;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.useProgram(PR.viz.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,vizTex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,VB,1,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,vizBuf);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.uniform1i(u.uV,0);
+  gl.uniform4f(u.uR,z.x,z.y,z.w,z.h);gl.uniform1f(u.uOA,cv.width/cv.height);gl.uniform1f(u.uOp,z.op);gl.uniform1f(u.uN,z.n);gl.uniform1f(u.uT,t);
+  gl.uniform1i(u.uSt,Math.max(0,VIZ_T.findIndex(x=>x[0]===z.type)-1));gl.uniform1i(u.uCo,Math.max(0,VIZ_C.findIndex(x=>x[0]===z.col)));
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);quadDraw();gl.disable(gl.BLEND)}
 /* מכין את מה שצריך סביב זמן t (וידאו במקום הנכון, התמונה הבאה נטענת) */
 function prepare(t){const f=frameAt(t);if(!f)return;const keep=new Set(),n=P.clips.length;
   const act=[f.a];if(f.b>=0)act.push(f.b);const nx=(f.b>=0?f.b:f.a)+1;
@@ -2512,7 +2563,7 @@ function renderTL(){const h=$("#tl");h.innerHTML="";P.clips.forEach((c,i)=>{cons
   const a=el("button","addc","+");a.onclick=()=>pickFiles(true);h.appendChild(a);updTransport.c=-2;updTransport(now());
   const s=h.querySelector(".sel");if(s)s.scrollIntoView({block:"nearest",inline:"nearest"})}
 function renderMusicBar(){const n=P.tracks.length;$("#musicTx").textContent=n?(n===1?(M.get(P.tracks[0].m)||{}).name:n+" שירים")+" · "+fmt(musicLen()):"בלי מוזיקה · הקש כדי להוסיף שיר"}
-const TOOLS=[["add","➕","הוסף",1],["auto","🎲","סידור חכם",1],["ratio","📐","צורת מסך",1],["music","🎵","מוזיקה",1],0,
+const TOOLS=[["add","➕","הוסף",1],["auto","🎲","סידור חכם",1],["ratio","📐","צורת מסך",1],["music","🎵","מוזיקה",1],["viz","📊","גלי קול",1],0,
   ["dur","⏱️","אורך"],["split","✂️","פיצול"],["trans","🔀","מעבר"],["bg","🖼️","רקע וגודל"],["adj","🎚️","התאמה"],["filt","✨","פילטר"],["fx","🪄","אפקט"],["mot","🎥","תנועה"],["speed","⏩","מהירות"],["vol","🔊","עוצמה"],["rot","⟳","סיבוב"],["flip","⇋","היפוך"],["dup","⧉","שכפול"],["mvL","◀","הזז"],["mvR","▶","הזז"],["del","🗑️","מחיקה"]];
 function renderTools(){const h=$("#tools");h.innerHTML="";const c=P.clips[sel];for(const t of TOOLS){if(!t){h.appendChild(el("div","sepv"));continue}
     const b=el("button","tool"+(t[3]?" g":""),"<i>"+t[1]+"</i>"+t[2]);let off=!t[3]&&!c;
@@ -2524,7 +2575,7 @@ let shSnap=null;
 function sheet(title,help){if(!$("#sheet").hidden)closeSheet();shSnap=snap();$("#shT").textContent=title;$("#shHelp").textContent=help||"";$("#shHelp").hidden=true;$("#shQ").hidden=!help;const b=$("#shB");b.innerHTML="";$("#sheet").hidden=false;$("#edit").classList.add("sh");requestAnimationFrame(shFit);return b}
 function shFit(){const o=!$("#sheet").hidden;$("#edit").style.paddingBottom=o?$("#sheet").offsetHeight+"px":"";fitCanvas()}
 try{new ResizeObserver(shFit).observe($("#sheet"))}catch(e){}
-function closeSheet(){libStop();if($("#sheet").hidden)return;$("#sheet").hidden=true;$("#edit").classList.remove("sh");shFit();if(shSnap&&shSnap!==snap()){undo.push(shSnap);if(undo.length>40)undo.shift();redo=[];updUndo();renderTL()}shSnap=null}
+function closeSheet(){libStop();vizEdit=false;cv.style.touchAction="";if($("#sheet").hidden)return;$("#sheet").hidden=true;$("#edit").classList.remove("sh");shFit();if(shSnap&&shSnap!==snap()){undo.push(shSnap);if(undo.length>40)undo.shift();redo=[];updUndo();renderTL()}shSnap=null}
 $("#shClose").onclick=closeSheet;$("#shQ").onclick=()=>{$("#shHelp").hidden=!$("#shHelp").hidden};
 function slider(host,label,min,max,step,val,show,on){const r=el("div","row"),a=el("span",null,label),i=el("input"),v=el("span","val",show(val));i.type="range";i.min=min;i.max=max;i.step=step;i.value=val;
   i.oninput=()=>{const x=+i.value;v.textContent=show(x);on(x)};r.append(a,i,v);host.appendChild(r);return i}
@@ -2577,6 +2628,18 @@ function openTool(k){const c=P.clips[sel],i=sel;
   if(k==="auto"){const b=sheet("🎲 סידור חכם מחדש","האפליקציה בוחרת מחדש אורכים, מעברים ותנועה לפי הסגנון, ומתאימה את החיתוכים לקצב המוזיקה. סדר הקטעים שלך נשמר.");
     chipGrid(b,Object.entries(STYLES).map(([k2,s])=>[k2,s.n]),P.style,x=>{P.style=x});
     btnRow(b,[["✨ סדר לי מחדש",()=>{autoBuild(true);changed(true);toast("סודר מחדש");pos=0;play()},1],["🎵 רק התאם לקצב המוזיקה",()=>{fitToMusic();changed(true);toast("החיתוכים הותאמו לקצב")}]]);return}
+  if(k==="viz"){if(!P.tracks.length){toast("גלי הקול נעים לפי המוזיקה. קודם מוסיפים שיר או מנגינה",4000);return musicSheet()}
+    const z=VZ(),b=sheet("📊 גלי קול","גלי קול שנעים לפי קצב המוזיקה ומופיעים על כל הקליפ. בוחרים צורה וצבע, וגוררים אותם באצבע על התמונה למקום שרוצים.");vizEdit=true;cv.style.touchAction="none";
+    const go=()=>{live();if(!playing&&z.type!=="none")play()};
+    chipGrid(b,VIZ_T,z.type,x=>{z.type=x;go()});
+    const h1=el("div","row");h1.style.cssText="margin:10px 0 4px;font-weight:700;font-size:13.5px;color:var(--mut)";h1.textContent="צבע";b.appendChild(h1);
+    chipGrid(b,VIZ_C,z.col,x=>{z.col=x;go()});
+    const h2=el("div","row");h2.style.cssText="margin:10px 0 4px;font-weight:700;font-size:13.5px;color:var(--mut)";h2.textContent="מיקום (אפשר גם לגרור על התמונה)";b.appendChild(h2);
+    btnRow(b,[["⬆️ למעלה",()=>{z.x=.5;z.y=.16;live()}],["⏺ באמצע",()=>{z.x=.5;z.y=.5;live()}],["⬇️ למטה",()=>{z.x=.5;z.y=.84;live()}]]);
+    slider(b,"רוחב",.15,1,.01,z.w,x=>Math.round(x*100)+"%",x=>{z.w=x;live()});
+    slider(b,"גובה",.04,.7,.01,z.h,x=>Math.round(x*100)+"%",x=>{z.h=x;live()});
+    slider(b,"מספר עמודות",8,64,1,z.n,x=>String(x),x=>{z.n=x;live()});
+    slider(b,"שקיפות",.1,1,.01,z.op,x=>Math.round(x*100)+"%",x=>{z.op=x;live()});return}
   if(k==="music")return musicSheet()}
 const fmtS=x=>x.toFixed(1)+" שנ'";
 /* ---------- ספריית מנגינות ---------- */
@@ -2674,7 +2737,11 @@ $("#musicBar").onclick=()=>openTool("music");
 $("#undoB").onclick=()=>{if(!undo.length)return;closeSheet();redo.push(snap());restore(undo.pop())};
 $("#redoB").onclick=()=>{if(!redo.length)return;closeSheet();undo.push(snap());restore(redo.pop())};
 const sk=$("#seek");sk.oninput=()=>{seeking=true;if(playing)pause();pos=sk.value/1000*L.total;redraw()};sk.onchange=()=>{seeking=false};
-cv.onclick=()=>playing?pause():play();
+cv.onclick=()=>{if(vizEdit)return;playing?pause():play()};
+{let dr=false;const mv=e=>{const r=cv.getBoundingClientRect(),z=VZ();z.x=clamp((e.clientX-r.left)/r.width,0,1);z.y=clamp((e.clientY-r.top)/r.height,0,1);if(!playing)redraw();saveSoon()};
+  cv.addEventListener("pointerdown",e=>{if(!vizEdit||VZ().type==="none")return;dr=true;try{cv.setPointerCapture(e.pointerId)}catch(x){}mv(e);e.preventDefault()});
+  cv.addEventListener("pointermove",e=>{if(dr){mv(e);e.preventDefault()}});
+  for(const ev of["pointerup","pointercancel"])cv.addEventListener(ev,()=>{dr=false})}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&playing)pause()});
 /* כפתור "חזרה" באנדרואיד */
 window.__klipBack=()=>{if(!$("#sheet").hidden){closeSheet();return true}if(!$("#edit").hidden&&!exporting){show("start");return true}return false};
