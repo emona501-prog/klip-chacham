@@ -126,7 +126,8 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="go" class="btn pri" disabled>✨ צור לי קליפ</button>
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
-  <div class="ver">גרסה 0.4.0 · חי אפליקציות 💜</div>
+  <button id="updB" class="btn sm" style="margin-top:8px">🔄 בדיקת עדכון גרסה</button>
+  <div class="ver">גרסה 0.4.1 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -2679,6 +2680,14 @@ function showIntro(withSound){const box=$("#intro"),v=box.querySelector("video")
   v.src="intro.mp4";v.muted=!withSound;$("#introSnd").hidden=!!withSound;v.onended=done;v.onerror=done;$("#introSkip").onclick=done;$("#introSnd").onclick=()=>{v.muted=false;$("#introSnd").hidden=true};
   box.hidden=false;v.currentTime=0;v.play().catch(()=>{v.muted=true;$("#introSnd").hidden=false;v.play().catch(done)})}
 $("#introB").onclick=()=>showIntro(true);
+/* עדכון גרסה: בודק מול האתר אם יש גרסה חדשה וטוען אותה */
+const verOf=t=>{const m=/class="ver">\D*(\d+\.\d+\.\d+)/.exec(t);return m?m[1]:""};
+const newer=(a,b)=>{a=a.split(".").map(Number);b=b.split(".").map(Number);for(let i=0;i<3;i++){if((a[i]||0)!==(b[i]||0))return(a[i]||0)>(b[i]||0)}return false};
+$("#updB").onclick=async()=>{const b=$("#updB"),cur=verOf(document.documentElement.outerHTML),t0=b.textContent;b.disabled=true;b.textContent="בודק…";
+  try{const r=await fetch(location.pathname+"?chk="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const v=verOf(await r.text());
+    if(v&&newer(v,cur)){b.textContent="⬇️ יש גרסה חדשה "+v+" · לחץ לעדכון";b.classList.add("pri");b.disabled=false;b.onclick=()=>{location.replace(location.pathname+"?v="+v)}}
+    else{toast("האפליקציה מעודכנת · גרסה "+cur);b.textContent=t0;b.disabled=false}}
+  catch(e){toast("אין חיבור. נסה שוב כשיש אינטרנט");b.textContent=t0;b.disabled=false}};
 (async function boot(){
   try{if(!localStorage.getItem("klip.intro"))showIntro(false)}catch(e){}
   try{initGL()}catch(e){alert("שגיאה בהפעלת הגרפיקה: "+e.message)}
