@@ -423,6 +423,12 @@ function renderStart(){const all=[...M.values()],im=all.filter(m=>m.kind==="imag
 let startRatio="auto";
 async function removeMedia(id){const m=M.get(id);if(!m)return;M.delete(id);URL.revokeObjectURL(m.url);idb("files","readwrite",s=>s.delete(id));
   P.clips=P.clips.filter(c=>c.m!==id);P.tracks=P.tracks.filter(t=>t.m!==id);saveSoon();renderStart()}
+async function clearAll(){if(!M.size&&!P.clips.length)return;if(!confirm("למחוק את כל התמונות, הסרטונים והשירים ולהתחיל קליפ חדש? אי אפשר לבטל את זה."))return;
+  if(playing)pause();libStop();gcVideos(new Set());for(const x of TX.values())if(x.tex)try{gl.deleteTexture(x.tex)}catch(e){}TX.clear();
+  for(const m of M.values())try{URL.revokeObjectURL(m.url)}catch(e){}M.clear();const st=P.style;P=newProject();P.style=st;sel=-1;pos=0;undo=[];redo=[];layout();
+  clearTimeout(saveH);await idb("files","readwrite",s=>s.clear());await idb("kv","readwrite",s=>s.delete("proj"));
+  renderStart();updUndo();toast("הכול נוקה. אפשר להתחיל קליפ חדש")}
+$("#clearB").onclick=clearAll;
 function show(scr){libStop();$("#start").hidden=scr!=="start";$("#edit").hidden=scr!=="edit";if(scr==="edit"){if(sel<0&&P.clips.length)sel=0;fitCanvas();changed(true)}else{if(playing)pause();closeSheet();renderStart()}}
 
 /* ---------- קנבס ---------- */

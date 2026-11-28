@@ -119,7 +119,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="drop"><b>➕ בחר תמונות, סרטונים ושירים</b><small>אפשר לבחור הכול ביחד, ואפשר להוסיף עוד אחר כך</small></button>
   <button id="libB" class="btn sm" style="margin-top:10px">🎼 בחר מנגינה מהספרייה</button>
   <div id="libBox" hidden style="width:100%;max-width:520px"></div>
-  <div id="have" hidden><div id="count" style="font-weight:700"></div><div id="grid"></div></div>
+  <div id="have" hidden><div style="display:flex;align-items:center;gap:8px"><div id="count" style="font-weight:700;flex:1"></div><button id="clearB" class="btn sm">🗑️ נקה הכול</button></div><div id="grid"></div></div>
   <div id="tipOri" class="tip" hidden></div>
   <div class="sec"><label>סגנון הקליפ</label><div class="chips" id="styleC"></div></div>
   <div class="sec"><label>צורת המסך</label><div class="chips" id="ratioC"></div></div>
@@ -127,7 +127,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 בדיקת עדכון גרסה</button>
-  <div class="ver">גרסה 0.4.1 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.4.2 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -2490,6 +2490,12 @@ function renderStart(){const all=[...M.values()],im=all.filter(m=>m.kind==="imag
 let startRatio="auto";
 async function removeMedia(id){const m=M.get(id);if(!m)return;M.delete(id);URL.revokeObjectURL(m.url);idb("files","readwrite",s=>s.delete(id));
   P.clips=P.clips.filter(c=>c.m!==id);P.tracks=P.tracks.filter(t=>t.m!==id);saveSoon();renderStart()}
+async function clearAll(){if(!M.size&&!P.clips.length)return;if(!confirm("למחוק את כל התמונות, הסרטונים והשירים ולהתחיל קליפ חדש? אי אפשר לבטל את זה."))return;
+  if(playing)pause();libStop();gcVideos(new Set());for(const x of TX.values())if(x.tex)try{gl.deleteTexture(x.tex)}catch(e){}TX.clear();
+  for(const m of M.values())try{URL.revokeObjectURL(m.url)}catch(e){}M.clear();const st=P.style;P=newProject();P.style=st;sel=-1;pos=0;undo=[];redo=[];layout();
+  clearTimeout(saveH);await idb("files","readwrite",s=>s.clear());await idb("kv","readwrite",s=>s.delete("proj"));
+  renderStart();updUndo();toast("הכול נוקה. אפשר להתחיל קליפ חדש")}
+$("#clearB").onclick=clearAll;
 function show(scr){libStop();$("#start").hidden=scr!=="start";$("#edit").hidden=scr!=="edit";if(scr==="edit"){if(sel<0&&P.clips.length)sel=0;fitCanvas();changed(true)}else{if(playing)pause();closeSheet();renderStart()}}
 
 /* ---------- קנבס ---------- */
