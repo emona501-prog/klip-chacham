@@ -662,18 +662,30 @@ function libRow(host,name,dur,getUrl,getFile,intoEditor,scr,onDel){const r=el("d
     const u=await getUrl();if(!u){toast("לא הצלחתי להשמיע");return}libA=new Audio(u);libCur=name;pl.textContent="⏸";libA.onended=()=>{pl.textContent="▶";libCur=""};libA.onerror=()=>{pl.textContent="▶";libCur="";toast("לא הצלחתי להשמיע. בדוק את החיבור")};libA.play().catch(()=>{})};
   ad.onclick=async()=>{ad.disabled=true;const ok=await addSong(getFile,name,intoEditor);ad.disabled=false;if(ok){ad.textContent="✓ נוסף";if(scr)musicSheet()}};
   r.append(pl,nm,el("small",null,dur?fmt(dur):""),ad);if(onDel){const rm=el("button","q","🗑️");rm.onclick=onDel;r.appendChild(rm)}host.appendChild(r)}
-function libSheet(intoEditor){libInto=intoEditor;const scr=!$("#edit").hidden;const b=scr?sheet("🎼 ספריות המוזיקה","שלושה מקורות לשירים: הספרייה הפרטית שלך (כל שיר שהעלית פעם נשמר בה לבד), המנגינות המובנות של האפליקציה, וספריית המוזיקה החינמית של יוטיוב. ▶ משמיע, ״הוסף״ מכניס את השיר לקליפ."):null;
-  const host=b||$("#libBox");host.innerHTML="";const head=t=>{const h=el("div","row");h.style.cssText="margin:12px 0 2px;font-weight:700";h.textContent=t;host.appendChild(h)};
-  head("⭐ הספרייה שלי"+(MYLIB.length?" ("+MYLIB.length+")":""));
-  if(!MYLIB.length){const e=el("div","row");e.style.cssText="font-size:13.5px;color:var(--mut)";e.textContent="עדיין ריקה. כל שיר שתעלה מהטלפון יישמר כאן לבד, ויחכה לך בקליפים הבאים.";host.appendChild(e)}
-  for(const t of MYLIB)libRow(host,noExt(t.name),t.dur,async()=>{const f=await libFile(t.id);if(!f)return"";libUrl=URL.createObjectURL(f);return libUrl},()=>libFile(t.id),intoEditor,scr,
-    async()=>{if(!confirm("להסיר את ״"+noExt(t.name)+"״ מהספרייה שלך? קליפים שכבר משתמשים בשיר לא ייפגעו."))return;libStop();await idb("files","readwrite",s=>s.delete(t.id));MYLIB=MYLIB.filter(x=>x.id!==t.id);await libSave();libSheet(intoEditor)});
-  btnRow(host,[["➕ הוסף שירים מהטלפון לספרייה שלי",()=>{pickLib=true;const p=$("#pick");p.accept="audio/*";p.value="";p.click()}]]);
-  const cats=[];LIB.forEach(t=>{if(!cats.includes(t.cat))cats.push(t.cat)});
-  for(const c of cats){head(c);for(const t of LIB.filter(x=>x.cat===c))libRow(host,t.n,t.dur,async()=>"music/"+t.id+".mp3",async()=>{const r=await fetch("music/"+t.id+".mp3");if(!r.ok)throw new Error("http");return new File([await r.blob()],t.n,{type:"audio/mpeg",lastModified:Date.now()})},intoEditor,scr,null)}
-  head("🌐 מוזיקה חינמית מיוטיוב");const yt=el("div","row");yt.style.cssText="font-size:13.5px;color:var(--mut);display:block;line-height:1.6";
-  yt.innerHTML="ליוטיוב יש ספרייה רשמית של מוזיקה חינמית לסרטונים.<br>1. לחץ על הכפתור ובחר שם שיר (צריך חשבון גוגל).<br>2. לחץ שם על ההורדה (DOWNLOAD) כדי לשמור את הקובץ בטלפון.<br>3. חזור לכאן ולחץ ״הוסף שירים מהטלפון לספרייה שלי״.<br>שים לב: חלק מהשירים שם דורשים לתת קרדיט ליוצר.";host.appendChild(yt);
-  btnRow(host,[["▶️ פתח את ספריית המוזיקה של יוטיוב",()=>{window.open("https://www.youtube.com/audiolibrary","_blank","noopener")}]])}
+const SOURCES=[
+  {n:"יוטיוב – ספריית אודיו",i:"📺",u:"https://www.youtube.com/audiolibrary",d:"מוזיקה ואפקטים בחינם. צריך חשבון גוגל. חלק מהשירים דורשים קרדיט (מסומן שם)."},
+  {n:"Pixabay – מוזיקה",i:"🌿",u:"https://pixabay.com/music/",d:"מוזיקה בחינם, בלי הרשמה ובלי חובת קרדיט."},
+  {n:"Pixabay – אפקטים קוליים",i:"💥",u:"https://pixabay.com/sound-effects/",d:"צלילים קצרים: בום, צחוק, שריקה ועוד. בלי חובת קרדיט."},
+  {n:"Incompetech",i:"🎻",u:"https://incompetech.com/music/royalty-free/music.html",d:"אלפי מנגינות לפי סגנון ומצב רוח. חובה לתת קרדיט ליוצר."},
+  {n:"Free Music Archive",i:"📻",u:"https://freemusicarchive.org/",d:"מאגר ענק של מוזיקה עצמאית. הרישיון שונה מכל שיר לשיר, צריך לבדוק."}];
+let libTab="mine";
+function libSheet(intoEditor){libInto=intoEditor;const scr=!$("#edit").hidden;const b=scr?sheet("🎼 ספריות המוזיקה","שלוש לשוניות: הספרייה הפרטית שלך (כל שיר שהעלית נשמר בה לבד), המנגינות של האפליקציה, ורשימת מאגרים חינמיים להורדת שירים. ▶ משמיע, ״הוסף״ מכניס את השיר לקליפ."):null;
+  const host=b||$("#libBox");host.innerHTML="";
+  chipGrid(host,[["mine","⭐ הספרייה שלי"],["app","🎼 מנגינות"],["free","🌐 מאגרים חינמיים"]],libTab,x=>{libTab=x;libStop();libSheet(intoEditor)});
+  const head=t=>{const h=el("div","row");h.style.cssText="margin:12px 0 2px;font-weight:700";h.textContent=t;host.appendChild(h)};
+  if(libTab==="mine"){head("⭐ הספרייה שלי"+(MYLIB.length?" ("+MYLIB.length+")":""));
+    if(!MYLIB.length){const e=el("div","row");e.style.cssText="font-size:13.5px;color:var(--mut)";e.textContent="עדיין ריקה. כל שיר שתעלה מהטלפון יישמר כאן לבד, ויחכה לך בקליפים הבאים.";host.appendChild(e)}
+    for(const t of MYLIB)libRow(host,noExt(t.name),t.dur,async()=>{const f=await libFile(t.id);if(!f)return"";libUrl=URL.createObjectURL(f);return libUrl},()=>libFile(t.id),intoEditor,scr,
+      async()=>{if(!confirm("להסיר את ״"+noExt(t.name)+"״ מהספרייה שלך? קליפים שכבר משתמשים בשיר לא ייפגעו."))return;libStop();await idb("files","readwrite",s=>s.delete(t.id));MYLIB=MYLIB.filter(x=>x.id!==t.id);await libSave();libSheet(intoEditor)});
+    btnRow(host,[["➕ הוסף שירים מהטלפון לספרייה שלי",()=>{pickLib=true;const p=$("#pick");p.accept="audio/*";p.value="";p.click()}]]);return}
+  if(libTab==="app"){const cats=[];LIB.forEach(t=>{if(!cats.includes(t.cat))cats.push(t.cat)});
+    for(const c of cats){head(c);for(const t of LIB.filter(x=>x.cat===c))libRow(host,t.n,t.dur,async()=>"music/"+t.id+".mp3",async()=>{const r=await fetch("music/"+t.id+".mp3");if(!r.ok)throw new Error("http");return new File([await r.blob()],t.n,{type:"audio/mpeg",lastModified:Date.now()})},intoEditor,scr,null)}return}
+  head("🌐 מאגרים חינמיים");
+  const hw=el("div","row");hw.style.cssText="font-size:13.5px;color:var(--mut);display:block;line-height:1.6";hw.innerHTML="1. בוחרים מאגר ופותחים אותו.<br>2. מורידים משם שיר לטלפון.<br>3. חוזרים לכאן, ללשונית ״⭐ הספרייה שלי״, ולוחצים ״הוסף שירים מהטלפון״.";host.appendChild(hw);
+  for(const x of SOURCES){const r=el("button","trk");r.style.cssText="width:100%;text-align:right;cursor:pointer";const ic=el("span",null,x.i);ic.style.cssText="font-size:28px;flex:none;width:44px;height:44px;border-radius:12px;background:var(--card);display:grid;place-items:center";
+    const tx=el("span");tx.style.whiteSpace="normal";tx.innerHTML="<b></b><br><small></small>";tx.querySelector("b").textContent=x.n;tx.querySelector("small").textContent=x.d;r.append(ic,tx,el("b",null,"↗"));
+    r.onclick=()=>window.open(x.u,"_blank","noopener");host.appendChild(r)}
+  const nt=el("div","row");nt.style.cssText="font-size:12.5px;color:var(--mut);margin-top:8px";nt.textContent="המאגרים שייכים לאתרים חיצוניים. האחריות לבדוק את תנאי השימוש של כל שיר היא של המשתמש.";host.appendChild(nt)}
 function musicSheet(){const b=sheet("🎵 מוזיקה","השירים מתנגנים לפי הסדר, עם מעבר חלק מאחד לשני. אם הקליפ ארוך מהמוזיקה היא מתחילה שוב, ובסוף הקליפ היא דועכת בעדינות.");
   const draw=()=>{b.innerHTML="";P.tracks.forEach((t,i)=>{const m=M.get(t.m),r=el("div","trk");const s=el("span");s.textContent=m?m.name:"?";r.appendChild(s);r.appendChild(el("small",null,fmt(t.b-t.a)+(m&&m.bpm?" · "+m.bpm+" BPM":"")));
       const up=el("button","q","↑"),rm=el("button","q","✕");up.disabled=!i;up.onclick=()=>{[P.tracks[i-1],P.tracks[i]]=[P.tracks[i],P.tracks[i-1]];live();draw()};rm.onclick=()=>{P.tracks.splice(i,1);live();draw()};r.append(up,rm);b.appendChild(r)});
