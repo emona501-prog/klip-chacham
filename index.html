@@ -89,7 +89,8 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
 .sepv{flex:none;width:1px;background:var(--line);margin:6px 3px}
 /* sheet */
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--card);border-radius:20px 20px 0 0;box-shadow:0 -10px 40px #000c;padding:10px 14px calc(14px + env(safe-area-inset-bottom));max-height:52vh;overflow:auto}
-#sheet .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#sheet .hd{display:flex;align-items:center;gap:8px;margin:-10px -14px 8px;padding:10px 14px 8px;position:sticky;top:-10px;z-index:3;background:var(--card);border-bottom:1px solid var(--line)}
+#sheet .bk{width:38px;height:38px;font-size:20px;font-weight:800;background:var(--card2);flex:none}
 #sheet .hd b{flex:1;font-size:17px}
 .q{width:30px;height:30px;border-radius:50%;background:var(--card2);font-weight:800}
 #shHelp{font-size:13.5px;color:#d9d5ff;background:var(--card2);border-radius:12px;padding:8px 12px;margin-bottom:10px}
@@ -164,7 +165,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 עדכן עכשיו</button>
-  <div class="ver">גרסה 0.13.0 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.13.1 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -173,7 +174,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
     <div class="t">קליפ חכם</div>
     <button class="ic" id="undoB" title="בטל">↶</button>
     <button class="ic" id="redoB" title="בצע שוב">↷</button>
-    <button class="btn pri sm" id="expB">⬇️ ייצוא</button>
+    <button class="btn pri sm" id="expB">📥 ייצוא</button>
   </header>
   <div id="stage"><canvas id="cv" width="405" height="720"></canvas></div>
   <div id="transport"><button id="playB" class="grad">▶</button><input type="range" id="seek" min="0" max="1000" value="0"><div id="tm">0:00 / 0:00</div></div>
@@ -183,7 +184,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
 </div>
 
 <div id="sheet" hidden>
-  <div class="hd"><b id="shT"></b><button class="q" id="shQ">?</button><button class="btn sm pri" id="shClose">✓ סיום</button></div>
+  <div class="hd"><button class="q bk" id="shBack" title="חזרה">➜</button><b id="shT"></b><button class="q" id="shQ">?</button><button class="btn sm pri" id="shClose">✓ סיום</button></div>
   <div id="shHelp" hidden></div>
   <div id="shB"></div>
 </div>
@@ -2183,8 +2184,8 @@ let L={s:[],T:[],total:0};
 
 /* ---------- אייקונים תלת־ממדיים במקום אימוג'י ---------- */
 const ICO={"➕":"add","🆕":"newclip","🎲":"dice","📐":"ratio","🎵":"music","📊":"viz","⏱️":"dur","⏱":"dur","✂️":"split","✂":"split","🔀":"trans","🖼️":"bg","🖼":"bg","🎚️":"adj","🎚":"adj","🔮":"filt","🪄":"fx","🎥":"mot","⏩":"speed","🔊":"vol","⟳":"rot","⇋":"flip","⧉":"dup","🗑️":"del","🗑":"del","⬇️":"export","🏠":"home","📁":"folder","💿":"libs","🔄":"update",
- "🎬":"clapper","✨":"sparkles","📤":"share","💾":"save","🔇":"mute","✏️":"pencil","✏":"pencil","↩️":"back","↩":"back","💡":"bulb","🌐":"globe","⭐":"star","🎼":"clef","🌿":"leaf","🎉":"party","⚡":"bolt","🕯️":"candle","🕯":"candle","💖":"heart","💜":"heart","🧒":"bear","😂":"jack","📺":"tv","🍃":"leafnote","💥":"burst","🎻":"violin","📻":"radio","💧":"drop","🪞":"mirror","🎨":"palette","⛶":"expand","↶":"undo","↷":"redo","✕":"close","🎞️":"clapper","🎞":"clapper","⏪":"back"};
-const TXT_RE=/([▶◀↗↔⬆⬇⏺⏸↑])(?!\uFE0E)\uFE0F?/g;
+ "🎬":"clapper","✨":"sparkles","📤":"share","💾":"save","🔇":"mute","✏️":"pencil","✏":"pencil","↩️":"back","↩":"back","💡":"bulb","🌐":"globe","⭐":"star","🎼":"clef","🌿":"leaf","🎉":"party","⚡":"bolt","🕯️":"candle","🕯":"candle","💖":"heart","💜":"heart","🧒":"bear","😂":"jack","📺":"tv","🍃":"leafnote","💥":"burst","🎻":"violin","📻":"radio","💧":"drop","🪞":"mirror","🎨":"palette","⛶":"expand","↶":"undo","↷":"redo","✕":"close","🎞️":"clapper","🎞":"clapper","⏪":"back","🔉":"vol","📥":"export"};
+const TXT_RE=/([▶◀↗↔⬆⬇⏺⏸↑➜])(?!\uFE0E)\uFE0F?/g;
 const ICO_RE=new RegExp("("+Object.keys(ICO).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")\uFE0F?","g");
 function iconize(root){if(root.nodeType===1){const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const ts=[];while(tw.nextNode())ts.push(tw.currentNode);for(const n of ts){const p=n.parentNode;if(!p||p.nodeName==="SCRIPT"||p.nodeName==="STYLE")continue;TXT_RE.lastIndex=0;if(TXT_RE.test(n.nodeValue)){TXT_RE.lastIndex=0;const v=n.nodeValue.replace(TXT_RE,"$1\uFE0E");if(v!==n.nodeValue)n.nodeValue=v}}}const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentNode;if(!p||p.nodeName==="SCRIPT"||p.nodeName==="STYLE"||p.nodeName==="TITLE")return 2;ICO_RE.lastIndex=0;return ICO_RE.test(n.nodeValue)?1:2}});const list=[];while(w.nextNode())list.push(w.currentNode);
   for(const n of list){const f=document.createDocumentFragment();let last=0;const t=n.nodeValue;ICO_RE.lastIndex=0;let m;
@@ -2698,10 +2699,10 @@ function renderProjects(){const cur=PIDX.find(x=>x.id===PID);$("#projB").textCon
     nm.style.whiteSpace="normal";if(e.id===PID)r.style.outline="2px solid var(--a2)";
     const ed=el("button","q","✏️"),rm=el("button","q","🗑️");ed.onclick=ev=>{ev.stopPropagation();renameProject(e.id)};rm.onclick=ev=>{ev.stopPropagation();delProject(e.id)};
     r.onclick=()=>{if(e.id!==PID)loadProject(e.id).then(()=>{$("#projBox").hidden=true;toast("נפתח: "+e.name)})};r.style.cursor="pointer";r.append(im,nm,ed,rm);box.appendChild(r)}}
-$("#projB").onclick=()=>{const b=$("#projBox");b.hidden=!b.hidden;if(!b.hidden)saveNow().then(renderProjects)};
+$("#projB").onclick=()=>{const b=$("#projBox");b.hidden=!b.hidden;if(!b.hidden)navGuard();if(!b.hidden)saveNow().then(renderProjects)};
 $("#newB").onclick=()=>{if(!M.size){toast("זה כבר קליפ חדש וריק. בחר קבצים כדי להתחיל");return}newClip()};
 $("#clearB").onclick=()=>{if(!M.size&&!P.clips.length)return;if(PIDX.find(x=>x.id===PID))delProject(PID,"למחוק את הקליפ הפתוח עם כל התמונות, הסרטונים והשירים שלו? שאר הקליפים השמורים לא ייפגעו. אי אפשר לבטל את זה.");else{if(confirm("לנקות את כל הקבצים שבחרת?")){filesOf(PID).then(r=>idb("files","readwrite",s=>{for(const[k]of r)s.delete(k)}));const st=P.style;unload();P=newProject();P.style=st;renderStart()}}};
-function show(scr){libStop();$("#eyeB").hidden=scr!=="start"||![...M.values()].some(m=>m.kind!=="audio");$("#start").hidden=scr!=="start";$("#edit").hidden=scr!=="edit";if(scr==="edit"){if(sel<0&&P.clips.length)sel=0;fitCanvas();changed(true)}else{if(playing)pause();closeSheet();renderStart()}}
+function show(scr){libStop();if(scr==="edit")navGuard();$("#eyeB").hidden=scr!=="start"||![...M.values()].some(m=>m.kind!=="audio");$("#start").hidden=scr!=="start";$("#edit").hidden=scr!=="edit";if(scr==="edit"){if(sel<0&&P.clips.length)sel=0;fitCanvas();changed(true)}else{if(playing)pause();closeSheet();renderStart()}}
 
 /* ---------- קנבס ---------- */
 function fitCanvas(){const oa=outAspect(),sh=720;let w,h;if(oa>=1){h=sh;w=Math.round(sh*oa/2)*2}else{w=sh;h=Math.round(sh/oa/2)*2}
@@ -2726,11 +2727,16 @@ function renderTools(){const h=$("#tools");h.innerHTML="";const c=P.clips[sel];f
 
 /* ---------- חלון הכלים ---------- */
 let shSnap=null;
-function sheet(title,help){if(!$("#sheet").hidden)closeSheet();shSnap=snap();$("#shT").textContent=title;$("#shHelp").textContent=help||"";$("#shHelp").hidden=true;$("#shQ").hidden=!help;const b=$("#shB");b.innerHTML="";$("#sheet").hidden=false;$("#edit").classList.add("sh");requestAnimationFrame(shFit);return b}
+let curOpen=null,sheetNow=null,sheetTrail=[],trailBack=false;
+function sheet(title,help){const was=!$("#sheet").hidden;
+  if(was){if(!trailBack&&sheetNow&&curOpen&&sheetNow.id!==curOpen.id){if(!sheetTrail.length||sheetTrail[sheetTrail.length-1].id!==sheetNow.id)sheetTrail.push(sheetNow)}closeSheet(true)}else sheetTrail=[];
+  sheetNow=curOpen;trailBack=false;navGuard();$("#shBack").hidden=false;shSnap=snap();$("#shT").textContent=title;$("#shHelp").textContent=help||"";$("#shHelp").hidden=true;$("#shQ").hidden=!help;const b=$("#shB");b.innerHTML="";$("#sheet").hidden=false;$("#edit").classList.add("sh");requestAnimationFrame(shFit);return b}
 function shFit(){const o=!$("#sheet").hidden;$("#edit").style.paddingBottom=o?$("#sheet").offsetHeight+"px":"";fitCanvas()}
 try{new ResizeObserver(shFit).observe($("#sheet"))}catch(e){}
-function closeSheet(){libStop();vizEdit=false;cv.style.touchAction="";if($("#sheet").hidden)return;$("#sheet").hidden=true;$("#edit").classList.remove("sh");shFit();if(shSnap&&shSnap!==snap()){undo.push(shSnap);if(undo.length>40)undo.shift();redo=[];updUndo();renderTL()}shSnap=null}
-$("#shClose").onclick=closeSheet;$("#shQ").onclick=()=>{$("#shHelp").hidden=!$("#shHelp").hidden};
+function closeSheet(keepTrail){if(!keepTrail){sheetTrail=[];sheetNow=null}libStop();vizEdit=false;cv.style.touchAction="";if($("#sheet").hidden)return;$("#sheet").hidden=true;$("#edit").classList.remove("sh");shFit();if(shSnap&&shSnap!==snap()){undo.push(shSnap);if(undo.length>40)undo.shift();redo=[];updUndo();renderTL()}shSnap=null}
+$("#shClose").onclick=()=>closeSheet();
+function sheetBack(){if(sheetTrail.length){const p=sheetTrail.pop();trailBack=true;curOpen=p;p.f();return}closeSheet()}
+$("#shBack").onclick=sheetBack;$("#shQ").onclick=()=>{$("#shHelp").hidden=!$("#shHelp").hidden};
 function slider(host,label,min,max,step,val,show,on){const r=el("div","row"),a=el("span",null,label),i=el("input"),v=el("span","val",show(val));i.type="range";i.min=min;i.max=max;i.step=step;i.value=val;
   i.oninput=()=>{const x=+i.value;v.textContent=show(x);on(x)};r.append(a,i,v);host.appendChild(r);return i}
 function chipGrid(host,items,cur,on){const g=el("div","gridc");for(const[k,n]of items){const b=el("button","chip"+(k===cur?" on":""),n);b.dataset.k=k;b.onclick=()=>{g.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));b.classList.add("on");on(k)};g.appendChild(b)}host.appendChild(g);return g}
@@ -2738,7 +2744,7 @@ function chipGroups(host,items,gi,cur,on){const gs=[];for(const it of items)if(!
 function btnRow(host,items){const r=el("div","row");r.style.flexWrap="wrap";for(const[n,f,pri]of items){const b=el("button","btn sm"+(pri?" pri":""),n);b.onclick=f;r.appendChild(b)}host.appendChild(r);return r}
 const live=()=>{layout();if(playing)pause();redraw();saveSoon();renderMusicBar()};
 function previewTrans(i){layout();if(i<0||i>=P.clips.length-1)return;const st=Math.max(0,L.s[i+1]-.9);if(playing)pause();pos=st;play().then(()=>{const end=L.s[i+1]+L.T[i]+.9;const h=setInterval(()=>{if(!playing){clearInterval(h);return}if(now()>=end){clearInterval(h);pause()}},60)})}
-function openTool(k){const c=P.clips[sel],i=sel;
+function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],i=sel;
   if(k==="add")return pickFiles(true);
   if(k==="rot"){pushUndo();c.rot=(c.rot+1)%4;if(c.fa)autoFit(c);return changed(true)}
   if(k==="flip"){pushUndo();c.flip=!c.flip;return changed(false)}
@@ -2829,7 +2835,7 @@ const SOURCES=[
   {n:"Incompetech",i:"🎻",u:"https://incompetech.com/music/royalty-free/music.html",d:"אלפי מנגינות לפי סגנון ומצב רוח. חובה לתת קרדיט ליוצר."},
   {n:"Free Music Archive",i:"📻",u:"https://freemusicarchive.org/",d:"מאגר ענק של מוזיקה עצמאית. הרישיון שונה מכל שיר לשיר, צריך לבדוק."}];
 let libTab="mine";
-function libSheet(intoEditor){libInto=intoEditor;const scr=!$("#edit").hidden;const b=scr?sheet("🎼 ספריות המוזיקה","שלוש לשוניות: הספרייה הפרטית שלך (כל שיר שהעלית נשמר בה לבד), המנגינות של האפליקציה, ורשימת מאגרים חינמיים להורדת שירים. ▶ משמיע, ״הוסף״ מכניס את השיר לקליפ."):null;
+function libSheet(intoEditor){curOpen={id:"lib",f:()=>libSheet(intoEditor)};libInto=intoEditor;const scr=!$("#edit").hidden;const b=scr?sheet("🎼 ספריות המוזיקה","שלוש לשוניות: הספרייה הפרטית שלך (כל שיר שהעלית נשמר בה לבד), המנגינות של האפליקציה, ורשימת מאגרים חינמיים להורדת שירים. ▶ משמיע, ״הוסף״ מכניס את השיר לקליפ."):null;
   const host=b||$("#libBox");host.innerHTML="";
   chipGrid(host,[["mine","⭐ הספרייה שלי"],["app","🎼 מנגינות"],["free","🌐 מאגרים חינמיים"]],libTab,x=>{libTab=x;libStop();libSheet(intoEditor)});
   const head=t=>{const h=el("div","row");h.style.cssText="margin:12px 0 2px;font-weight:700";h.textContent=t;host.appendChild(h)};
@@ -2846,7 +2852,7 @@ function libSheet(intoEditor){libInto=intoEditor;const scr=!$("#edit").hidden;co
     const tx=el("span");tx.style.whiteSpace="normal";tx.innerHTML="<b></b><br><small></small>";tx.querySelector("b").textContent=x.n;tx.querySelector("small").textContent=x.d;r.append(ic,tx,el("b",null,"↗"));
     r.onclick=()=>window.open(x.u,"_blank","noopener");host.appendChild(r)}
   const nt=el("div","row");nt.style.cssText="font-size:12.5px;color:var(--mut);margin-top:8px";nt.textContent="המאגרים שייכים לאתרים חיצוניים. האחריות לבדוק את תנאי השימוש של כל שיר היא של המשתמש.";host.appendChild(nt)}
-function musicSheet(){const b=sheet("🎵 מוזיקה","השירים מתנגנים לפי הסדר, עם מעבר חלק מאחד לשני. אם הקליפ ארוך מהמוזיקה היא מתחילה שוב, ובסוף הקליפ היא דועכת בעדינות.");
+function musicSheet(){curOpen={id:"t:music",f:()=>musicSheet()};const b=sheet("🎵 מוזיקה","השירים מתנגנים לפי הסדר, עם מעבר חלק מאחד לשני. אם הקליפ ארוך מהמוזיקה היא מתחילה שוב, ובסוף הקליפ היא דועכת בעדינות.");
   const draw=()=>{b.innerHTML="";P.tracks.forEach((t,i)=>{const m=M.get(t.m),r=el("div","trk");const s=el("span");s.textContent=m?m.name:"?";r.appendChild(s);r.appendChild(el("small",null,fmt(t.b-t.a)+(m&&m.bpm?" · "+m.bpm+" BPM":"")));
       const up=el("button","q","↑"),rm=el("button","q","✕");up.disabled=!i;up.onclick=()=>{[P.tracks[i-1],P.tracks[i]]=[P.tracks[i],P.tracks[i-1]];live();draw()};rm.onclick=()=>{P.tracks.splice(i,1);live();draw()};r.append(up,rm);b.appendChild(r)});
     if(!P.tracks.length)b.appendChild(el("div","row","עדיין אין מוזיקה בקליפ."));
@@ -2856,7 +2862,7 @@ function musicSheet(){const b=sheet("🎵 מוזיקה","השירים מתנגנ
     btnRow(b,[["🔉 מיקסר קול: מוזיקה מול קול הסרטונים",()=>mixSheet(null)]])};draw();musicSheet.draw=draw}
 
 /* ---------- מיקסר קול: מוזיקה מול קול הסרטונים ---------- */
-function mixSheet(focus){const b=sheet("🔉 מיקסר קול","כאן מחליטים מה שומעים: המוזיקה, הקול של הסרטונים, או את שניהם. אפשר להשתיק הכול בלחיצה אחת, או לשנות כל סרטון בנפרד.");
+function mixSheet(focus){curOpen={id:"t:mix",f:()=>mixSheet(focus)};const b=sheet("🔉 מיקסר קול","כאן מחליטים מה שומעים: המוזיקה, הקול של הסרטונים, או את שניהם. אפשר להשתיק הכול בלחיצה אחת, או לשנות כל סרטון בנפרד.");
   const draw=()=>{b.innerHTML="";const vids=orderVis().filter(m=>m.kind==="video"&&P.clips.some(c=>c.m===m.id));
     const mt=el("button","btn"+(P.opts.mute?" pri":""),P.opts.mute?"🔇 הכול מושתק · לחץ להחזרת הקול":"🔇 השתק הכול");mt.style.cssText="width:100%;margin-bottom:6px";mt.onclick=()=>{P.opts.mute=!P.opts.mute;live();draw()};b.appendChild(mt);
     const hd=t=>{const x=el("div","row");x.style.cssText="margin:10px 0 2px;font-weight:700;font-size:14px;color:var(--mut)";x.textContent=t;b.appendChild(x)};
@@ -2881,7 +2887,7 @@ function mixSheet(focus){const b=sheet("🔉 מיקסר קול","כאן מחלי
 function busy(t,n,btns){$("#busy").hidden=false;$("#busyT").textContent=t;$("#busyNote").textContent=n||"";$("#bar").hidden=false;busyP(0);const h=$("#busyBtns");h.innerHTML="";(btns||[]).forEach(([n2,f,pri])=>{const b=el("button","btn"+(pri?" pri":""),n2);b.onclick=f;h.appendChild(b)})}
 function busyP(p,n){$("#bar i").style.width=Math.round(clamp(p,0,1)*100)+"%";if(n!=null)$("#busyNote").textContent=n}
 function busyOff(){$("#busy").hidden=true}
-function exportSheet(){if(!P.clips.length)return;if(playing)pause();const b=sheet("⬇️ ייצוא הקליפ","הקליפ נבנה בתוך הטלפון ונשמר כקובץ MP4. איכות גבוהה לוקחת יותר זמן ויוצרת קובץ גדול יותר. בזמן הייצוא משאירים את האפליקציה פתוחה.");
+function exportSheet(){curOpen={id:"exp",f:()=>exportSheet()};if(!P.clips.length)return;if(playing)pause();const b=sheet("📥 ייצוא הקליפ","הקליפ נבנה בתוך הטלפון ונשמר כקובץ MP4. איכות גבוהה לוקחת יותר זמן ויוצרת קובץ גדול יותר. בזמן הייצוא משאירים את האפליקציה פתוחה.");
   let q=+(localStorage.getItem("klip.q")||1080);chipGrid(b,[[720,"HD 720 · מהיר"],[1080,"Full HD 1080 · איכותי"]],q,x=>{q=x;localStorage.setItem("klip.q",x)});
   b.appendChild(el("div","row","אורך הקליפ: "+fmt(L.total)+" · "+P.clips.length+" קטעים"));
   btnRow(b,[["🎬 התחל ייצוא",()=>{shSnap=null;closeSheet();doExport(q)},1]])}
@@ -2942,7 +2948,7 @@ async function doExport(q){layout();const total=L.total,oa=outAspect(),fps=30;le
   g.addEventListener("touchmove",e=>{if(dg)e.preventDefault()},{passive:false});
   g.addEventListener("contextmenu",e=>{if(e.target.closest(".th"))e.preventDefault()})}
 /* ---------- קליף חכם: שואל סגנון ואורך סרטונים, ובונה הכול כולל מוזיקה ---------- */
-function smartSheet(){const vis=[...M.values()].filter(m=>m.kind!=="audio");if(!vis.length){toast("קודם בוחרים תמונות או סרטונים");return}
+function smartSheet(){curOpen={id:"smart",f:()=>smartSheet()};const vis=[...M.values()].filter(m=>m.kind!=="audio");if(!vis.length){toast("קודם בוחרים תמונות או סרטונים");return}
   const hasVid=vis.some(m=>m.kind==="video"),own=[...M.values()].filter(m=>m.kind==="audio"&&m.id!==P.autoTune).length;
   const b=sheet("🪄 קליף חכם","בוחרים סגנון, והאפליקציה בונה הכול לבד: מוזיקה מתאימה, קצב החיתוכים, מעברים, תנועה ואפקטים. אחר כך אפשר לשנות כל דבר ידנית.");
   const h=t=>{const x=el("div","row");x.style.cssText="margin:8px 0 4px;font-weight:700";x.textContent=t;b.appendChild(x)};
@@ -2969,7 +2975,7 @@ function pvBuild(){P.ratio=startRatio;autoBuild(false);layout()}
 async function openPreview(){if(pvOpen)return;if(![...M.values()].some(m=>m.kind!=="audio"))return;libStop();
   if(!P.clips.length){pvTmp=snap();pvBuild();$("#pvNote").textContent="כך ייראה הקליף לפי הסגנון שבחרת. כל ערבוב בוחר מעברים חדשים.";$("#pvShuffle").hidden=false;$("#pvGo").textContent="✨ זה הקליף, לעריכה"}
   else{pvTmp=null;layout();$("#pvNote").textContent="זה הקליף שבעריכה, בדיוק כפי שייצא.";$("#pvShuffle").hidden=true;$("#pvGo").textContent="✏️ לעריכת הקליף"}
-  pvOpen=true;$("#pv").hidden=false;$("#pvStage").appendChild(cv);fitCanvas();pvFit();pos=0;redraw();pvLoop();await play()}
+  pvOpen=true;navGuard();$("#pv").hidden=false;$("#pvStage").appendChild(cv);fitCanvas();pvFit();pos=0;redraw();pvLoop();await play()}
 function closePreview(keep){if(!pvOpen)return;pause();pvOpen=false;cancelAnimationFrame(pvRaf);$("#pv").hidden=true;$("#stage").appendChild(cv);
   if(pvTmp&&!keep){P=JSON.parse(pvTmp);layout()}pvTmp=null;pos=0;fitCanvas();renderStart()}
 $("#eyeB").onclick=openPreview;
@@ -2986,7 +2992,7 @@ function pickFiles(into,accept){pickInto=into;const p=$("#pick");p.accept=accept
 $("#pick").onchange=async e=>{const f=[...e.target.files];if(!f.length)return;
   if(pickLib){pickLib=false;let n=0,dup=0;busy("שומר בספרייה שלך…","");$("#bar").hidden=true;for(const x of f){if(kindOf(x)!=="audio")continue;if(await libPut(x,await audDur(x)))n++;else dup++}busyOff();toast(n?n+" שירים נשמרו בספרייה שלך":(dup?"השירים האלה כבר בספרייה שלך":"לא נמצאו קובצי שיר"));libSheet(libInto);return}await addFiles(f,pickInto);if(pickInto&&!$("#sheet").hidden&&$("#shT").textContent.includes("מוזיקה")&&musicSheet.draw)musicSheet.draw()};
 $("#drop").onclick=()=>pickFiles(false);
-$("#libB").onclick=()=>{const x=$("#libBox");x.hidden=!x.hidden;if(x.hidden)libStop();else libSheet(false)};
+$("#libB").onclick=()=>{const x=$("#libBox");x.hidden=!x.hidden;if(!x.hidden)navGuard();if(x.hidden)libStop();else libSheet(false)};
 for(const ev of["dragover","dragenter"])addEventListener(ev,e=>{e.preventDefault();$("#drop").classList.add("over")});
 addEventListener("dragleave",()=>$("#drop").classList.remove("over"));
 addEventListener("drop",e=>{e.preventDefault();$("#drop").classList.remove("over");if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files,!$("#edit").hidden)});
@@ -3012,7 +3018,14 @@ cv.onclick=()=>{if(vizEdit)return;playing?pause():play()};
   for(const ev of["pointerup","pointercancel"])cv.addEventListener(ev,e=>{pts.delete(e.pointerId);d0=0;if(pts.size===1){const q=rel([...pts.values()][0]),z=VZ();off=[z.x-q[0],z.y-q[1]]}})}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&playing)pause()});
 /* כפתור "חזרה" באנדרואיד */
-window.__klipBack=()=>{if(pvOpen){closePreview(false);return true}if(!$("#sheet").hidden){closeSheet();return true}if(!$("#edit").hidden&&!exporting){show("start");return true}return false};
+window.__klipBack=()=>{if(pvOpen){closePreview(false);return true}if(!$("#sheet").hidden){sheetBack();return true}
+  if(!$("#libBox").hidden){$("#libBox").hidden=true;libStop();return true}if(!$("#projBox").hidden){$("#projBox").hidden=true;return true}
+  if(!$("#edit").hidden&&!exporting){show("start");return true}return false};
+/* כפתור "חזור" של הטלפון: תמיד צעד אחד אחורה בתוך האפליקציה */
+const atRoot=()=>$("#edit").hidden&&$("#sheet").hidden&&!pvOpen&&$("#libBox").hidden&&$("#projBox").hidden;
+function navGuard(){try{if(!(history.state&&history.state.klip))history.pushState({klip:1},"")}catch(e){}}
+addEventListener("popstate",()=>{if(exporting){navGuard();toast("הייצוא בעיצומו. אפשר לבטל אותו בכפתור ביטול");return}
+  if(!$("#busy").hidden){navGuard();return}const h=window.__klipBack();if(h&&!atRoot())navGuard()});
 /* קבצים ששותפו אל האפליקציה */
 window.__klipAddFiles=f=>addFiles(f,!$("#edit").hidden);
 
