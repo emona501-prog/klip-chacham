@@ -129,7 +129,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 בדיקת עדכון גרסה</button>
-  <div class="ver">גרסה 0.6.0 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.6.1 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -2628,6 +2628,7 @@ function openTool(k){const c=P.clips[sel],i=sel;
       const info=el("div","row");b.appendChild(info);const inf=()=>info.textContent="אורך הקטע בקליפ: "+cdur(c).toFixed(1)+" שניות (מתוך "+m.dur.toFixed(1)+")";inf()}return}
   if(k==="trans"){const b=sheet("🔀 המעבר לקטע הבא","בוחרים איך עוברים מהקטע הזה לקטע שאחריו. כל בחירה מתנגנת מיד כדי שתראה אותה.");
     slider(b,"משך המעבר",.2,2.5,.05,c.tr.d,x=>x.toFixed(2)+" שנ'",x=>{c.tr.d=x;live()});
+    btnRow(b,[["⏱️ החל את המשך הזה על כל המעברים",()=>{P.clips.forEach(x=>{if(x.tr)x.tr.d=c.tr.d});live();renderTL();toast("משך המעבר הוחל על כל הקליפ")}]]);
     TR.forEach(t=>t.lbl=t[2]+" "+t[1]);chipGroups(b,TR,4,c.tr.t,x=>{c.tr.t=x;live();renderTL();previewTrans(sel)});
     btnRow(b,[["החל על כל המעברים",()=>{P.clips.forEach(x=>x.tr={t:c.tr.t,d:c.tr.d});live();renderTL();toast("הוחל על כל הקליפ")}],["🎲 מעברים אקראיים לכולם",()=>{const st=STYLES[P.style];P.clips.forEach(x=>x.tr.t=st.set[Math.floor(Math.random()*st.set.length)]);live();renderTL()}]]);return}
   if(k==="bg"){const b=sheet("🖼️ רקע וגודל","כשהתמונה לא ממלאת את המסך (למשל תמונה לרוחב בקליפ לאורך), בוחרים מה יהיה מסביב: רקע מטושטש מאותה תמונה, שיקוף שממשיך אותה, צבע, או למלא את כל המסך.");
