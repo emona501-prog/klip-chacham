@@ -129,7 +129,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 בדיקת עדכון גרסה</button>
-  <div class="ver">גרסה 0.6.1 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.6.2 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -2227,7 +2227,7 @@ function musicSegs(total){const segs=[],n=P.tracks.length;if(!n||total<=0)return
 function beatGrid(total){const out=[];for(const s of musicSegs(total)){const bb=s.m.beats||[];for(const b of bb){if(b<s.off)continue;if(b>s.off+s.dur)break;out.push(s.at+b-s.off)}}return out.sort((a,b)=>a-b)}
 
 /* ---------- WebGL ---------- */
-const cv=$("#cv");let gl,PR={},TA,TB,TC,S1,S2,quad,vtex=[],curT=0,vizTex=null,vizEdit=false;
+const cv=$("#cv");let gl,PR={},TA,TB,TC,S1,S2,quad,vtex=[],curT=0,vizTex=null,vizEdit=false,vizSz=null;
 const VS="attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}";
 const FS_CLIP=`#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -2492,7 +2492,7 @@ function drawViz(t){const z=P.viz;if(!z||z.type==="none"||!P.tracks.length)retur
     for(let k=0;k<VB;k++){const x=Math.round(sp.data[f*VB+k]*g*255);if(x>vizBuf[k])vizBuf[k]=x}}
   const u=PR.viz.u;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.useProgram(PR.viz.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,vizTex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,VB,1,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,vizBuf);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.uniform1i(u.uV,0);
-  gl.uniform4f(u.uR,z.x,z.y,z.w,z.h);gl.uniform1f(u.uOA,cv.width/cv.height);gl.uniform1f(u.uOp,z.op);gl.uniform1f(u.uN,z.n);gl.uniform1f(u.uT,t);
+  const zs=z.s||1;gl.uniform4f(u.uR,z.x,z.y,z.w*zs,z.h*zs);gl.uniform1f(u.uOA,cv.width/cv.height);gl.uniform1f(u.uOp,z.op);gl.uniform1f(u.uN,z.n);gl.uniform1f(u.uT,t);
   gl.uniform1i(u.uSt,Math.max(0,VIZ_T.findIndex(x=>x[0]===z.type)-1));gl.uniform1i(u.uCo,Math.max(0,VIZ_C.findIndex(x=>x[0]===z.col)));
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);quadDraw();gl.disable(gl.BLEND)}
 /* מכין את מה שצריך סביב זמן t (וידאו במקום הנכון, התמונה הבאה נטענת) */
@@ -2660,6 +2660,8 @@ function openTool(k){const c=P.clips[sel],i=sel;
     const z=VZ(),b=sheet("📊 גלי קול","גלי קול שנעים לפי קצב המוזיקה ומופיעים על כל הקליפ. בוחרים צורה וצבע, וגוררים אותם באצבע על התמונה למקום שרוצים.");vizEdit=true;cv.style.touchAction="none";
     const go=()=>{live();if(!playing&&z.type!=="none")play()};
     chipGrid(b,VIZ_T,z.type,x=>{z.type=x;go()});
+    vizSz=slider(b,"גודל",.2,3,.01,z.s||1,x=>Math.round(x*100)+"%",x=>{z.s=x;live()});
+    const hp=el("div","row");hp.style.cssText="font-size:13px;color:var(--mut);margin-top:-4px";hp.textContent="אפשר גם להגדיל ולהקטין בשתי אצבעות על התמונה, ולגרור באצבע אחת.";b.appendChild(hp);
     const h1=el("div","row");h1.style.cssText="margin:10px 0 4px;font-weight:700;font-size:13.5px;color:var(--mut)";h1.textContent="צבע";b.appendChild(h1);
     chipGrid(b,VIZ_C,z.col,x=>{z.col=x;go()});
     const h2=el("div","row");h2.style.cssText="margin:10px 0 4px;font-weight:700;font-size:13.5px;color:var(--mut)";h2.textContent="מיקום (אפשר גם לגרור על התמונה)";b.appendChild(h2);
@@ -2766,10 +2768,16 @@ $("#undoB").onclick=()=>{if(!undo.length)return;closeSheet();redo.push(snap());r
 $("#redoB").onclick=()=>{if(!redo.length)return;closeSheet();undo.push(snap());restore(redo.pop())};
 const sk=$("#seek");sk.oninput=()=>{seeking=true;if(playing)pause();pos=sk.value/1000*L.total;redraw()};sk.onchange=()=>{seeking=false};
 cv.onclick=()=>{if(vizEdit)return;playing?pause():play()};
-{let dr=false;const mv=e=>{const r=cv.getBoundingClientRect(),z=VZ();z.x=clamp((e.clientX-r.left)/r.width,0,1);z.y=clamp((e.clientY-r.top)/r.height,0,1);if(!playing)redraw();saveSoon()};
-  cv.addEventListener("pointerdown",e=>{if(!vizEdit||VZ().type==="none")return;dr=true;try{cv.setPointerCapture(e.pointerId)}catch(x){}mv(e);e.preventDefault()});
-  cv.addEventListener("pointermove",e=>{if(dr){mv(e);e.preventDefault()}});
-  for(const ev of["pointerup","pointercancel"])cv.addEventListener(ev,()=>{dr=false})}
+{const pts=new Map();let d0=0,s0=1,off=[0,0];
+  const rel=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+  const dist=()=>{const a=[...pts.values()];return Math.hypot(a[0].clientX-a[1].clientX,a[0].clientY-a[1].clientY)};
+  const upd=()=>{if(!playing)redraw();saveSoon()};
+  cv.addEventListener("pointerdown",e=>{if(!vizEdit||VZ().type==="none")return;try{cv.setPointerCapture(e.pointerId)}catch(x){}pts.set(e.pointerId,e);const z=VZ();
+    if(pts.size===2){d0=dist();s0=z.s||1}else{const q=rel(e);off=[z.x-q[0],z.y-q[1]];if(Math.abs(off[0])>z.w*(z.s||1)/2+.08||Math.abs(off[1])>z.h*(z.s||1)/2+.12)off=[0,0];z.x=clamp(q[0]+off[0],0,1);z.y=clamp(q[1]+off[1],0,1);upd()}e.preventDefault()});
+  cv.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,e);const z=VZ();
+    if(pts.size>=2&&d0>0){z.s=clamp(s0*dist()/d0,.2,3);if(vizSz){vizSz.value=z.s;vizSz.parentNode.querySelector(".val").textContent=Math.round(z.s*100)+"%"}}
+    else if(pts.size===1){const q=rel(e);z.x=clamp(q[0]+off[0],0,1);z.y=clamp(q[1]+off[1],0,1)}upd();e.preventDefault()});
+  for(const ev of["pointerup","pointercancel"])cv.addEventListener(ev,e=>{pts.delete(e.pointerId);d0=0;if(pts.size===1){const q=rel([...pts.values()][0]),z=VZ();off=[z.x-q[0],z.y-q[1]]}})}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&playing)pause()});
 /* כפתור "חזרה" באנדרואיד */
 window.__klipBack=()=>{if(!$("#sheet").hidden){closeSheet();return true}if(!$("#edit").hidden&&!exporting){show("start");return true}return false};
