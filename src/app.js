@@ -51,7 +51,14 @@ let dbp=null;
 function db(){return dbp||(dbp=new Promise((ok,no)=>{const r=indexedDB.open("klip-chacham",1);r.onupgradeneeded=()=>{r.result.createObjectStore("files");r.result.createObjectStore("kv")};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
 async function idb(store,mode,fn){try{const d=await db();return await new Promise((ok,no)=>{const tx=d.transaction(store,mode);const q=fn(tx.objectStore(store));tx.oncomplete=()=>ok(q&&q.result);tx.onerror=tx.onabort=()=>no(tx.error)})}catch(e){console.warn("idb",e);return null}}
 let saveH=0;
-function saveSoon(){clearTimeout(saveH);saveH=setTimeout(()=>idb("kv","readwrite",s=>s.put(JSON.stringify(P),"proj")),700)}
+let PID=uid(),PIDX=[];   // הפרויקט הפתוח, ורשימת כל הקליפים השמורים
+const pname=()=>{const d=new Date();return"קליפ "+d.getDate()+"/"+(d.getMonth()+1)+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+function saveNow(){clearTimeout(saveH);if(!PID)return Promise.resolve();let e=PIDX.find(x=>x.id===PID);if(!M.size&&!e)return Promise.resolve();
+  if(!e){e={id:PID,name:P.name||pname()};PIDX.unshift(e)}P.name=e.name;const vis=[...M.values()].filter(m=>m.kind!=="audio");layout();
+  e.upd=Date.now();e.n=M.size;e.dur=P.clips.length?L.total:0;e.thumb=((P.clips[0]&&media(P.clips[0]))||vis[0]||{}).thumb||"";
+  return idb("kv","readwrite",s=>{s.put(JSON.stringify(P),"proj:"+PID);s.put(JSON.stringify(PIDX),"projects");s.put(PID,"cur")})}
+function saveSoon(){clearTimeout(saveH);saveH=setTimeout(saveNow,700)}
+async function filesOf(pid){try{const d=await db();return await new Promise(ok=>{const out=[];const cur=d.transaction("files").objectStore("files").openCursor();cur.onsuccess=()=>{const c=cur.result;if(c){if(pid===null||c.value.pid===pid)out.push([c.key,c.value]);c.continue()}else ok(out)};cur.onerror=()=>ok(out)})}catch(e){return[]}}
 
 /* ---------- קליטת קבצים ---------- */
 function kindOf(f){const t=f.type||"",n=(f.name||"").toLowerCase();
@@ -70,7 +77,7 @@ async function importFile(file,id,persist){
     v.removeAttribute("src");v.load();if(m.dur<.3)throw new Error("הסרטון קצר מדי")}
   else{const ab=await file.arrayBuffer();const oc=new OfflineAudioContext(2,1,48000);m.buf=await oc.decodeAudioData(ab);m.dur=m.buf.duration;const bt=detectBeats(m.buf);m.beats=bt.beats;m.bpm=bt.bpm}
   M.set(m.id,m);
-  if(persist)await idb("files","readwrite",s=>s.put({blob:file,name:m.name,type:file.type,date:m.date},m.id));
+  if(persist)await idb("files","readwrite",s=>s.put({blob:file,name:m.name,type:file.type,date:m.date,pid:PID},m.id));
   return m}
 async function addFiles(files,intoEditor){
   files=[...files].filter(kindOf);if(!files.length){toast("לא נמצאו תמונות, סרטונים או שירים");return[]}
@@ -81,7 +88,7 @@ async function addFiles(files,intoEditor){
   if(intoEditor&&out.length){pushUndo();const st=STYLES[P.style];
     for(const m of out){if(m.kind==="audio")P.tracks.push({m:m.id,a:0,b:m.dur,vol:1});else P.clips.splice(sel>=0?++sel:P.clips.length,0,mkClip(m,st,P.clips.length))}
     changed(true)}
-  renderStart();return out}
+  saveSoon();renderStart();return out}
 
 /* ---------- זיהוי קצב ---------- */
 function detectBeats(buf){
@@ -470,16 +477,34 @@ function renderStart(){const all=[...M.values()],im=all.filter(m=>m.kind==="imag
   const tip=$("#tipOri");tip.hidden=!(p&&l);if(p&&l)tip.textContent="💡 יש כאן "+p+" לאורך ו-"+l+" לרוחב. קליפ יוצא הכי יפה כשכולם באותו כיוון, אבל אל דאגה: אני משלים רקע מתאים לכל תמונה שלא מתאימה.";
   chipRow($("#styleC"),Object.entries(STYLES).map(([k,s])=>[k,s.n]),P.style,k=>{P.style=k;renderStart()});
   chipRow($("#ratioC"),Object.entries(RATIO_N),startRatio,k=>{startRatio=k;renderStart()});
-  $("#go").disabled=!(im+vi);$("#resume").hidden=!P.clips.length}
+  $("#go").disabled=!(im+vi);$("#resume").hidden=!P.clips.length;renderProjects()}
 let startRatio="auto";
 async function removeMedia(id){const m=M.get(id);if(!m)return;M.delete(id);URL.revokeObjectURL(m.url);idb("files","readwrite",s=>s.delete(id));
   P.clips=P.clips.filter(c=>c.m!==id);P.tracks=P.tracks.filter(t=>t.m!==id);saveSoon();renderStart()}
-async function clearAll(){if(!M.size&&!P.clips.length)return;if(!confirm("למחוק את כל התמונות, הסרטונים והשירים ולהתחיל קליפ חדש? אי אפשר לבטל את זה."))return;
-  if(playing)pause();libStop();gcVideos(new Set());for(const x of TX.values())if(x.tex)try{gl.deleteTexture(x.tex)}catch(e){}TX.clear();
-  for(const m of M.values())try{URL.revokeObjectURL(m.url)}catch(e){}M.clear();const st=P.style;P=newProject();P.style=st;sel=-1;pos=0;undo=[];redo=[];layout();
-  clearTimeout(saveH);await idb("files","readwrite",s=>s.clear());await idb("kv","readwrite",s=>s.delete("proj"));
-  renderStart();updUndo();toast("הכול נוקה. אפשר להתחיל קליפ חדש")}
-$("#clearB").onclick=clearAll;
+function unload(){if(playing)pause();libStop();closeSheet();gcVideos(new Set());for(const x of TX.values())if(x.tex)try{gl.deleteTexture(x.tex)}catch(e){}TX.clear();
+  for(const m of M.values())try{URL.revokeObjectURL(m.url)}catch(e){}M.clear();sel=-1;pos=0;undo=[];redo=[];BG={k:"",a:[]};updUndo()}
+async function loadProject(id){await saveNow();unload();PID=id;P=newProject();startRatio="auto";const recs=await filesOf(id);
+  if(recs.length){busy("טוען את הקליפ…","");let i=0;for(const[k,r]of recs){busyP(i++/recs.length);try{await importFile(new File([r.blob],r.name,{type:r.type,lastModified:r.date}),k,false)}catch(e){}}busyOff()}
+  const pj=await idb("kv","readonly",s=>s.get("proj:"+id));if(pj){try{const q=JSON.parse(pj);q.clips=(q.clips||[]).filter(c=>M.has(c.m));q.tracks=(q.tracks||[]).filter(t=>M.has(t.m));P=q;if(RATIOS[P.ratio])startRatio=P.ratio}catch(e){}}
+  await idb("kv","readwrite",s=>s.put(PID,"cur"));layout();renderStart()}
+async function newClip(){await saveNow();const st=P.style;unload();PID=uid();P=newProject();P.style=st;startRatio="auto";await idb("kv","readwrite",s=>s.put(PID,"cur"));layout();renderStart();$("#projBox").hidden=true;toast("קליפ חדש נפתח. הקליפ הקודם נשמר ב״הקליפים שלי״",3500)}
+async function delProject(id,msg){if(!confirm(msg||"למחוק את הקליפ הזה עם כל הקבצים שלו? אי אפשר לבטל את זה."))return;clearTimeout(saveH);
+  const recs=await filesOf(id);await idb("files","readwrite",s=>{for(const[k]of recs)s.delete(k)});PIDX=PIDX.filter(x=>x.id!==id);
+  await idb("kv","readwrite",s=>{s.delete("proj:"+id);s.put(JSON.stringify(PIDX),"projects")});
+  if(id===PID){const st=P.style;unload();PID=uid();P=newProject();P.style=st;layout();await idb("kv","readwrite",s=>s.put(PID,"cur"))}renderStart();toast("הקליפ נמחק")}
+async function renameProject(id){const e=PIDX.find(x=>x.id===id);if(!e)return;const n=prompt("שם הקליפ:",e.name);if(!n||!n.trim())return;e.name=n.trim().slice(0,40);if(id===PID)P.name=e.name;
+  await idb("kv","readwrite",s=>{s.put(JSON.stringify(PIDX),"projects");if(id===PID)s.put(JSON.stringify(P),"proj:"+PID)});renderStart()}
+function renderProjects(){const cur=PIDX.find(x=>x.id===PID);$("#projB").textContent="📁 הקליפים שלי"+(PIDX.length?" ("+PIDX.length+")":"");
+  const box=$("#projBox");box.innerHTML="";if(!PIDX.length){box.appendChild(el("div","row","עדיין אין קליפים שמורים. כל קליפ שתיצור יישמר כאן לבד."));return}
+  for(const e of[...PIDX].sort((a,b)=>(b.upd||0)-(a.upd||0))){const r=el("div","trk"),im=el("img"),nm=el("span"),d=new Date(e.upd||Date.now());
+    im.src=e.thumb||"icon-192.png";im.style.cssText="width:46px;height:46px;border-radius:9px;object-fit:cover;flex:none";
+    nm.innerHTML="<b></b><br><small></small>";nm.querySelector("b").textContent=e.name+(e.id===PID?" · פתוח עכשיו":"");nm.querySelector("small").textContent=(e.n||0)+" קבצים"+(e.dur?" · "+fmt(e.dur):"")+" · "+d.getDate()+"/"+(d.getMonth()+1);
+    nm.style.whiteSpace="normal";if(e.id===PID)r.style.outline="2px solid var(--a2)";
+    const ed=el("button","q","✏️"),rm=el("button","q","🗑️");ed.onclick=ev=>{ev.stopPropagation();renameProject(e.id)};rm.onclick=ev=>{ev.stopPropagation();delProject(e.id)};
+    r.onclick=()=>{if(e.id!==PID)loadProject(e.id).then(()=>{$("#projBox").hidden=true;toast("נפתח: "+e.name)})};r.style.cursor="pointer";r.append(im,nm,ed,rm);box.appendChild(r)}}
+$("#projB").onclick=()=>{const b=$("#projBox");b.hidden=!b.hidden;if(!b.hidden)saveNow().then(renderProjects)};
+$("#newB").onclick=()=>{if(!M.size){toast("זה כבר קליפ חדש וריק. בחר קבצים כדי להתחיל");return}newClip()};
+$("#clearB").onclick=()=>{if(!M.size&&!P.clips.length)return;if(PIDX.find(x=>x.id===PID))delProject(PID,"למחוק את הקליפ הפתוח עם כל התמונות, הסרטונים והשירים שלו? שאר הקליפים השמורים לא ייפגעו. אי אפשר לבטל את זה.");else{if(confirm("לנקות את כל הקבצים שבחרת?")){filesOf(PID).then(r=>idb("files","readwrite",s=>{for(const[k]of r)s.delete(k)}));const st=P.style;unload();P=newProject();P.style=st;renderStart()}}};
 function show(scr){libStop();$("#start").hidden=scr!=="start";$("#edit").hidden=scr!=="edit";if(scr==="edit"){if(sel<0&&P.clips.length)sel=0;fitCanvas();changed(true)}else{if(playing)pause();closeSheet();renderStart()}}
 
 /* ---------- קנבס ---------- */
@@ -698,9 +723,12 @@ $("#updB").onclick=async()=>{const b=$("#updB"),cur=verOf(document.documentEleme
   try{if(!localStorage.getItem("klip.intro"))showIntro(false)}catch(e){}
   try{initGL()}catch(e){alert("שגיאה בהפעלת הגרפיקה: "+e.message)}
   renderStart();renderTools();updUndo();
-  try{const d=await db();const recs=await new Promise(ok=>{const out=[];const tx=d.transaction("files");const cur=tx.objectStore("files").openCursor();cur.onsuccess=()=>{const c=cur.result;if(c){out.push([c.key,c.value]);c.continue()}else ok(out)};cur.onerror=()=>ok(out)});
-    const pj=await idb("kv","readonly",s=>s.get("proj"));
-    if(recs.length){busy("טוען את הקליפ האחרון…","");let i=0;for(const[id,r]of recs){busyP(i++/recs.length);try{await importFile(new File([r.blob],r.name,{type:r.type,lastModified:r.date}),id,false)}catch(e){}}busyOff();
-      if(pj){try{const q=JSON.parse(pj);q.clips=q.clips.filter(c=>M.has(c.m));q.tracks=q.tracks.filter(t=>M.has(t.m));P=q;if(RATIOS[P.ratio])startRatio=P.ratio}catch(e){}}
-      renderStart();layout()}}catch(e){console.warn(e);busyOff()}
+  try{await db();try{PIDX=JSON.parse(await idb("kv","readonly",s=>s.get("projects"))||"[]")}catch(e){PIDX=[]}
+    let cur=await idb("kv","readonly",s=>s.get("cur"));
+    // מעבר מהגרסה הישנה (קליפ אחד) לריבוי קליפים
+    const old=await idb("kv","readonly",s=>s.get("proj")),orph=(await filesOf(null)).filter(x=>!x[1].pid);
+    if(old||orph.length){const id=uid();await idb("files","readwrite",s=>{for(const[k,v]of orph){v.pid=id;s.put(v,k)}});
+      PIDX.unshift({id,name:pname(),upd:Date.now(),n:orph.length,thumb:""});await idb("kv","readwrite",s=>{if(old)s.put(old,"proj:"+id);s.delete("proj");s.put(JSON.stringify(PIDX),"projects");s.put(id,"cur")});cur=id}
+    if(cur&&PIDX.find(x=>x.id===cur))await loadProject(cur);else{PID=uid();renderStart()}
+  }catch(e){console.warn(e);busyOff();if(!PID)PID=uid()}
 })();
