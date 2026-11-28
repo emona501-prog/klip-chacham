@@ -129,7 +129,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 בדיקת עדכון גרסה</button>
-  <div class="ver">גרסה 0.8.1 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.9.0 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -2107,7 +2107,26 @@ const ADJ=[["br","בהירות"],["co","ניגודיות"],["sa","רוויה"],[
 const LIB=[
   {id:"nigun-arba-bavot",n:"ניגון ארבע בבות",cat:"🕯️ ניגוני נשמה",dur:132},
   {id:"nigun-breslov-2",n:"ניגון ברסלב 2",cat:"🕯️ ניגוני נשמה",dur:139},
-  {id:"nigun-haneshamot",n:"ניגון הנשמות",cat:"🕯️ ניגוני נשמה",dur:119}
+  {id:"nigun-haneshamot",n:"ניגון הנשמות",cat:"🕯️ ניגוני נשמה",dur:119},
+  {id:"shabat",n:"שבת",cat:"🕯️ ניגוני נשמה",dur:115},
+  {id:"nigun",n:"ניגון",cat:"🕯️ ניגוני נשמה",dur:120},
+  {id:"shkia-shketa",n:"שקיעה שקטה",cat:"🌿 רגוע",dur:126},
+  {id:"zichronot",n:"זיכרונות",cat:"🌿 רגוע",dur:134},
+  {id:"yom-yafe",n:"יום יפה",cat:"🎉 שמח",dur:128},
+  {id:"chagiga",n:"חגיגה משפחתית",cat:"🎉 שמח",dur:113},
+  {id:"kol-hakoach",n:"כל הכוח",cat:"⚡ אנרגטי",dur:122},
+  {id:"rikud",n:"ריקוד",cat:"⚡ אנרגטי",dur:129},
+  {id:"chupa",n:"חופה",cat:"💖 מרגש וחגיגי",dur:112},
+  {id:"rega-gadol",n:"רגע גדול",cat:"💖 מרגש וחגיגי",dur:127},
+  {id:"mischak",n:"משחק",cat:"🧒 ילדים",dur:124},
+  {id:"yeladim-vechayot",n:"ילדים וחיות",cat:"🧒 ילדים",dur:117},
+  {id:"balagan",n:"בלגן",cat:"😂 מצחיק ומתיחות",dur:112},
+  {id:"matzlema-nisteret",n:"מצלמה נסתרת",cat:"😂 מצחיק ומתיחות",dur:68},
+  {id:"pasposim",n:"פספוסים",cat:"😂 מצחיק ומתיחות",dur:126},
+  {id:"hitganvut",n:"התגנבות",cat:"😂 מצחיק ומתיחות",dur:120},
+  {id:"mashehu-omed",n:"משהו עומד לקרות",cat:"😂 מצחיק ומתיחות",dur:64},
+  {id:"mirdaf",n:"מרדף",cat:"😂 מצחיק ומתיחות",dur:80},
+  {id:"kishalon",n:"כישלון מפואר",cat:"😂 מצחיק ומתיחות",dur:94}
 ];
 const M=new Map();              // קבצי המדיה
 let P=newProject();             // הפרויקט
