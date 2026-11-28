@@ -514,7 +514,18 @@ async function prepareExact(t){const f=frameAt(t);if(!f)return;const keep=new Se
 
 /* ---------- ניגון ---------- */
 let AC=null,nodes=[];
-function ac(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)({latencyHint:"playback"});return AC}
+function ac(){try{if(navigator.audioSession&&navigator.audioSession.type!=="playback")navigator.audioSession.type="playback"}catch(e){}
+  if(AC&&(AC.state==="closed"||AC.state==="interrupted")){try{AC.close()}catch(e){}AC=null}
+  if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)({latencyHint:"playback"});return AC}
+// באייפון: מתג השקט משתיק את הקול של הדפדפן. נגן שקט קטן מעביר את הדפדפן למצב "ניגון מדיה" וכך המוזיקה נשמעת
+let silentEl=null;function silentWav(){const sr=8000,n=sr,b=new ArrayBuffer(44+n*2),v=new DataView(b);const w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  w(0,"RIFF");v.setUint32(4,36+n*2,true);w(8,"WAVE");w(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,"data");v.setUint32(40,n*2,true);
+  return URL.createObjectURL(new Blob([b],{type:"audio/wav"}))}
+function audioUnlock(){try{const a=ac();if(a.state!=="running")a.resume().catch(()=>{});
+  if(!silentEl){silentEl=new Audio(silentWav());silentEl.loop=true;silentEl.setAttribute("playsinline","");silentEl.preload="auto"}
+  if(silentEl.paused)silentEl.play().catch(()=>{})}catch(e){}}
+for(const ev of["pointerdown","touchend","click","keydown"])document.addEventListener(ev,audioUnlock,{capture:true,passive:true});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&AC&&AC.state!=="running"&&!playing){try{AC.resume().catch(()=>{})}catch(e){}}});
 function now(){return playing?Math.min(L.total,AC.currentTime-t0):pos}
 function envAt(s,x){let g=1;if(s.fi>0)g=Math.min(g,x/s.fi);if(s.fo>0)g=Math.min(g,(s.dur-x)/s.fo);return clamp(g,0,1)}
 const mG=()=>P.opts.mute?0:(P.opts.mvol==null?1:P.opts.mvol);
@@ -525,7 +536,7 @@ function scheduleMusic(ctx,dest,from,base,total,keep){dest=duckNode(ctx,dest,fro
     const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=s.m.buf;src.connect(g);g.connect(dest);
     g.gain.setValueAtTime(gainAt(s,rel),when);for(const x of[s.fi,s.dur-s.fo,s.dur])if(x>rel+.001)g.gain.linearRampToValueAtTime(gainAt(s,x),base+s.at+x);
     src.start(when,s.off+rel,s.dur-rel);if(keep)keep.push(src)}}
-async function play(){if(!P.clips.length||exporting)return;layout();if(pos>=L.total-.05)pos=0;await ac().resume();t0=AC.currentTime+.05-pos;nodes=[];scheduleMusic(AC,AC.destination,pos,t0,L.total,nodes);playing=true;$("#playB").textContent="⏸";loop()}
+async function play(){if(!P.clips.length||exporting)return;layout();if(pos>=L.total-.05)pos=0;audioUnlock();try{await Promise.race([ac().resume(),sleep(1500)])}catch(e){}if(AC.state!=="running"&&P.tracks.length&&!play.warned){play.warned=1;toast("🔈 אם לא שומעים מוזיקה – לוחצים ⏸ ואז ▶ שוב",4000)}t0=AC.currentTime+.05-pos;nodes=[];scheduleMusic(AC,AC.destination,pos,t0,L.total,nodes);playing=true;$("#playB").textContent="⏸";loop()}
 function pause(){if(!playing)return;pos=clamp(now(),0,L.total);playing=false;nodes.forEach(n=>{try{n.stop()}catch(e){}});nodes=[];for(const e of VE.values())e.pause();$("#playB").textContent="▶";redraw()}
 function seek(t){const w=playing;if(w)pause();pos=clamp(t,0,L.total);if(w)play();else redraw()}
 let raf=0;
@@ -785,10 +796,10 @@ async function pickVideoCfg(w,h,br){if(typeof VideoEncoder==="undefined")return 
   for(const[codec,mx]of[["avc1.640033","avc"],["avc1.4d0033","avc"],["avc1.640028","avc"],["avc1.42002a","avc"],["avc1.42001f","avc"],["vp09.00.40.08","vp9"]])for(const hw of["prefer-hardware","no-preference"]){
     const cfg={codec,width:w,height:h,bitrate:br,framerate:30,hardwareAcceleration:hw,latencyMode:"quality"};if(mx==="avc")cfg.avc={format:"avc"};
     try{const r=await VideoEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx}}catch(e){}}return null}
-async function pickAudioCfg(){if(typeof AudioEncoder==="undefined")return null;for(const[codec,mx]of[["mp4a.40.2","aac"],["opus","opus"]]){const cfg={codec,sampleRate:48000,numberOfChannels:2,bitrate:160000};try{const r=await AudioEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx}}catch(e){}}return null}
-async function mixAudio(total,note){const vids=P.clips.map((c,i)=>({c,i})).filter(x=>isVid(x.c)&&effV(x.c)>0);if(!P.tracks.length&&!vids.length)return null;
+async function pickAudioCfg(){if(typeof AudioEncoder==="undefined")return null;for(const sr of[48000,44100])for(const[codec,mx]of[["mp4a.40.2","aac"],["opus","opus"]]){const cfg={codec,sampleRate:sr,numberOfChannels:2,bitrate:160000};try{const r=await AudioEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx,sr}}catch(e){}}return null}
+async function mixAudio(total,note,SR){SR=SR||48000;const vids=P.clips.map((c,i)=>({c,i})).filter(x=>isVid(x.c)&&effV(x.c)>0);if(!P.tracks.length&&!vids.length)return null;
   for(const{c}of vids){const m=media(c);if(m.abuf===undefined){note("קורא את הקול של הסרטונים…");await vAudio(m)}}
-  const oc=new OfflineAudioContext(2,Math.ceil(total*48000),48000);scheduleMusic(oc,oc.destination,0,0,total);
+  const oc=new OfflineAudioContext(2,Math.ceil(total*SR),SR);scheduleMusic(oc,oc.destination,0,0,total);
   for(const{c,i}of vids){const m=media(c);if(!m.abuf)continue;const src=oc.createBufferSource(),g=oc.createGain();src.buffer=m.abuf;src.playbackRate.value=c.speed;src.connect(g);g.connect(oc.destination);
     const s=L.s[i],d=cdur(c),fi=Math.max(.03,i>0?L.T[i-1]:0),fo=Math.max(.03,L.T[i]||0);const ev=effV(c);g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(ev,s+fi);g.gain.setValueAtTime(ev,Math.max(s+fi,s+d-fo));g.gain.linearRampToValueAtTime(0,s+d);
     src.start(s,c.a,Math.max(.05,c.b-c.a))}
@@ -796,16 +807,17 @@ async function mixAudio(total,note){const vids=P.clips.map((c,i)=>({c,i})).filte
 let cancelExp=false;
 async function doExport(q){layout();const total=L.total,oa=outAspect(),fps=30;let w,h;if(oa>=1){h=q;w=Math.round(q*oa/2)*2}else{w=q;h=Math.round(q/oa/2)*2}
   const vc=await pickVideoCfg(w,h,q>=1080?8e6:4.5e6);if(!vc){toast("המכשיר הזה לא תומך בייצוא וידאו. נסה לעדכן את האפליקציה או את Chrome",5000);return}
+  if((P.tracks.length&&mG()>0||P.clips.some(c=>isVid(c)&&effV(c)>0))&&!(await pickAudioCfg())&&!confirm("שים לב: הדפדפן הזה לא יודע להכניס קול לקובץ הווידאו, ולכן הקליף ייצא בלי מוזיקה.\n\nבאייפון: צריך לעדכן את ה־iPhone לגרסה החדשה ביותר (iOS 26 ומעלה) ולפתוח בספארי.\nבאנדרואיד: לפתוח בכרום.\n\nלייצא בכל זאת בלי קול?"))return;
   exporting=true;cancelExp=false;let lock=null;try{lock=await navigator.wakeLock.request("screen")}catch(e){}
   busy("יוצר את הקליפ…","מכין את הקול…",[["ביטול",()=>{cancelExp=true}]]);const pw=cv.width,ph=cv.height;let blob=null,err=null;const t1=performance.now();
   try{
-    const mixed=await mixAudio(total,n=>busyP(0,n));const acfg=mixed?await pickAudioCfg():null;
+    const acfg=await pickAudioCfg();const mixed=acfg?await mixAudio(total,n=>busyP(0,n),acfg.sr):null;const SR=acfg?acfg.sr:48000;
     const target=new Mp4Muxer.ArrayBufferTarget();
-    const mux=new Mp4Muxer.Muxer({target,video:{codec:vc.mx,width:w,height:h,frameRate:fps},audio:acfg?{codec:acfg.mx,numberOfChannels:2,sampleRate:48000}:undefined,fastStart:"in-memory",firstTimestampBehavior:"offset"});
-    if(acfg){let ae=null;const enc=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:e=>ae=e});enc.configure(acfg.cfg);
+    const mux=new Mp4Muxer.Muxer({target,video:{codec:vc.mx,width:w,height:h,frameRate:fps},audio:acfg&&mixed?{codec:acfg.mx,numberOfChannels:2,sampleRate:SR}:undefined,fastStart:"in-memory",firstTimestampBehavior:"offset"});
+    if(acfg&&mixed){let ae=null;const enc=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:e=>ae=e});enc.configure(acfg.cfg);
       const N=mixed.length,ch0=mixed.getChannelData(0),ch1=mixed.numberOfChannels>1?mixed.getChannelData(1):ch0,CH=9600;
       for(let o=0;o<N;o+=CH){const n=Math.min(CH,N-o),data=new Float32Array(n*2);data.set(ch0.subarray(o,o+n),0);data.set(ch1.subarray(o,o+n),n);
-        const ad=new AudioData({format:"f32-planar",sampleRate:48000,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(o/48000*1e6),data});enc.encode(ad);ad.close();if(enc.encodeQueueSize>20)await sleep(5);if(ae)throw ae}
+        const ad=new AudioData({format:"f32-planar",sampleRate:SR,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(o/SR*1e6),data});enc.encode(ad);ad.close();if(enc.encodeQueueSize>20)await sleep(5);if(ae)throw ae}
       await enc.flush();enc.close()}
     cv.width=w;cv.height=h;sizeTargets();
     let ve=null;const enc=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>ve=e});enc.configure(vc.cfg);
