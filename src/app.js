@@ -306,25 +306,62 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 v;uniform sampler2D uV;uniform vec4 uR;uniform float uOA,uOp,uN,uT;uniform int uSt,uCo;
+varying vec2 v;uniform sampler2D uV;uniform vec4 uR;uniform float uOA,uOp,uN,uT,uBass,uRef,uGl,uSym;uniform int uSt,uCo;
 vec3 pal(float h){return .5+.5*cos(6.2832*(h+vec3(0.,.33,.67)));}
-float val(float x){return texture2D(uV,vec2(clamp(x,0.01,.99),.5)).r;}
-vec3 colr(float x,float y){y=clamp(y,0.,1.);
-if(uCo==0)return y<.55?mix(vec3(.1,.9,.3),vec3(1.,.9,.1),y/.55):mix(vec3(1.,.9,.1),vec3(1.,.15,.1),(y-.55)/.45);
-if(uCo==1)return pal(x*.9+uT*.05);
-if(uCo==2)return mix(vec3(.72,.47,.08),vec3(1.,.94,.6),y)*(.9+.18*sin(x*37.+uT*2.5));
-if(uCo==3)return mix(vec3(.5,.54,.62),vec3(1.),y)*(.9+.14*sin(x*37.+uT*2.5));
-if(uCo==4)return mix(vec3(0.,.92,1.),vec3(1.,.12,.9),x);
-if(uCo==5)return mix(vec3(1.,.14,0.),vec3(1.,.96,.35),y);
+float sq(float x){return x*x;}
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+float val(float x){return texture2D(uV,vec2(clamp(x,.01,.99),.5)).r;}
+float vs(float x){return val(uSym>.5?abs(x*2.-1.)*.92:x);}
+vec3 base(float x,float y){y=clamp(y,0.,1.);
+if(uCo==0)return y<.55?mix(vec3(.1,.95,.25),vec3(1.,.9,.1),y/.55):mix(vec3(1.,.9,.1),vec3(1.,.12,.08),(y-.55)/.45);
+if(uCo==1)return pal(x*.85+.02);
+if(uCo==2)return mix(vec3(.6,.36,.04),vec3(1.,.9,.5),y);
+if(uCo==3)return mix(vec3(.4,.44,.54),vec3(.95,.97,1.),y);
+if(uCo==4)return mix(vec3(0.,.9,1.),vec3(1.,.1,.92),x);
+if(uCo==5)return mix(vec3(1.,.95,.5),vec3(1.,.14,0.),y);
 if(uCo==6)return vec3(1.);
-return mix(vec3(.55,.36,.96),vec3(.93,.28,.6),x);}
+if(uCo==7)return mix(vec3(.55,.36,.96),vec3(.93,.28,.6),x);
+if(uCo==8)return mix(vec3(.55,.78,1.),vec3(.86,.7,1.),x)+.16*pal(x*3.+y);
+return mix(vec3(0.,.5,1.),vec3(.65,1.,1.),y);}
+// f: across the bar 0..1, yy: height 0..1, h: bar height
+vec4 shade(float x,float f,float yy,float h){vec3 c=base(x,uCo==5?yy/max(h,.05):yy);float a=1.;
+float edge=smoothstep(0.,.2,f)*smoothstep(1.,.8,f);float spec=exp(-sq((f-.3)*6.));float cap=smoothstep(h-.04,h,yy);
+if(uCo==2||uCo==3){c=c*(.48+.52*edge)+spec*vec3(1.,.98,.9)*.6;c*=.88+.12*sin(yy*26.+x*9.);c+=cap*.35;}
+else if(uCo==4){float b=max(max(smoothstep(.22,.08,f),smoothstep(.78,.92,f)),max(smoothstep(h-.05,h-.015,yy),smoothstep(.04,.01,yy)));c=mix(c,vec3(1.),b*.55);a=.13+.87*b;}
+else if(uCo==8){float b=max(smoothstep(.24,.05,f),smoothstep(.76,.95,f));c=c*.72+b*.6+spec*.4+cap*.45;a=.5+.5*b;}
+else if(uCo==5){a=1.-smoothstep(.65,1.,yy/max(h,.05))*.65;c+=spec*.15;}
+else c=c*(.8+.12*edge)+spec*.28+cap*.12;
+return vec4(c,a);}
 void main(){vec2 q=(v-uR.xy)/uR.zw+.5;float a=0.;vec3 c=vec3(1.);bool inr=q.x>=0.&&q.x<=1.&&q.y>=0.&&q.y<=1.;
-if(uSt==5){vec2 p=(v-uR.xy)*vec2(uOA,1.)/uR.w;float r=length(p);float x=abs(fract(atan(p.x,-p.y)/6.2832)*2.-1.);float fx=x*uN;float i=floor(fx),f=fract(fx);float h=max(val((i+.5)/uN),.04);float r0=.26;a=step(.16,f)*step(f,.84)*step(r0,r)*step(r,r0+h*.24);c=colr(x,(r-r0)/.24);float ring=smoothstep(.012,.004,abs(r-r0+.012));a=max(a,ring);}
+if(uSt==5){vec2 p=(v-uR.xy)*vec2(uOA,1.)/uR.w;float r=length(p);float x=abs(fract(atan(p.x,-p.y)/6.2832)*2.-1.);float fx=x*uN;float i=floor(fx),f=fract(fx);float h=max(val((i+.5)/uN),.05);float r0=.24;float rr=(r-r0)/.26;
+if(r>=r0&&rr<=h&&f>.16&&f<.84){vec4 sc=shade(x,(f-.16)/.68,rr,h);c=sc.rgb;a=sc.a;}
+float d=abs(r-r0+.014);float ring=smoothstep(.01,.004,d);if(ring>a){c=mix(base(x,.6),vec3(1.),.5);a=ring;}
+float g=exp(-max(0.,rr-h)*9.)*step(r0,r)*uGl*.45+exp(-d*45.)*uGl*.5;if(g>a){c=mix(c,base(x,.7),step(a,.01));a=max(a,g*.8);}}
+else if(uSt==8){vec2 p=(v-uR.xy)*vec2(uOA,1.)/uR.w;float r=length(p);vec3 cc=vec3(0.);float aa=0.;
+for(int k=0;k<6;k++){float fk=float(k);float b=val((fk+.5)/6.);float rk=.1+fk*.07+uBass*.012*(fk+1.);float w=.003+.012*b;float d=abs(r-rk);float m=smoothstep(w+.004,w,d)+exp(-d*55.)*(.25+.9*b)*uGl;vec3 bc=mix(base(fk/5.,.4+.6*b),vec3(1.),smoothstep(w,0.,d)*.6);cc+=bc*m;aa+=m;}
+c=cc/max(aa,.001);a=aa;}
 else if(inr){
-if(uSt==0||uSt==4){float fx=q.x*uN;float i=floor(fx),f=fract(fx);float h=max(val((i+.5)/uN),.025);float yy=1.-q.y;a=step(.15,f)*step(f,.85)*step(yy,h);if(uSt==4)a*=step(.22,fract(yy*14.));c=colr((i+.5)/uN,yy);}
-else if(uSt==1){float fx=q.x*uN;float i=floor(fx),f=fract(fx);float h=max(val((i+.5)/uN),.03);float yy=abs(q.y-.5)*2.;a=step(.15,f)*step(f,.85)*step(yy,h);c=colr((i+.5)/uN,yy);}
-else if(uSt==2){float h=max(val(q.x),.02)*sin(3.14159*q.x);float yy=abs(q.y-.5)*2.;a=smoothstep(h+.03,h,yy)*.9;c=colr(q.x,yy/max(h,.05));}
-else{float tp=sin(3.14159*q.x);float y0=.5+val(q.x)*sin(q.x*uN*1.5+uT*5.)*.48*tp;float d=abs(q.y-y0)*uR.w;a=smoothstep(.007,.0025,d)+exp(-d*90.)*.55;c=colr(q.x,.5+abs(y0-.5));}}
+if(uSt==0||uSt==4||uSt==6){float by=uRef>.5?.74:1.;float yy=(by-q.y)/by;float fx=q.x*uN;float i=floor(fx),f=fract(fx);float x=(i+.5)/uN;float h=max(vs(x),.035);
+if(uCo==5)h*=.8+.45*vn(vec2(x*37.+f*2.5,uT*7.));float fb=(f-.14)/.72;bool inb=fb>=0.&&fb<=1.;float R=uSt==6?max(4.,floor(uR.w*by/(uR.z*uOA/uN))):16.;
+if(yy>=0.){if(inb||uSt==6){if(uSt==6){float fy=fract(yy*R)-.5;float row=(floor(yy*R)+.5)/R;float dd=length(vec2(f-.5,fy));float dot=smoothstep(.4,.3,dd)*step(yy,1.);vec4 sc=shade(x,.5,row,1.);c=sc.rgb*(1.15-dd);a=dot*(row<=h?1.:.14);}
+else if(yy<=h){vec4 sc=shade(x,fb,yy,h);c=sc.rgb;a=sc.a;if(uSt==4)a*=step(.22,fract(yy*R));}}
+if(uSt!=6){float dy=max(0.,yy-h),dx=max(0.,max(-fb,fb-1.));float g=exp(-(dy*10.+dx*2.2))*uGl*.42;if(g>a){c=base(x,min(yy,h));a=g;}}}
+else if(uRef>.5&&inb){float yr=-yy*by/(1.-by);float y2=-yy*1.5;if(y2<=h){vec4 sc=shade(x,fb,y2,h);c=sc.rgb;a=sc.a*.42*sq(1.-yr);if(uSt==4)a*=step(.22,fract(y2*R));if(uSt==6)a*=.6;}}}
+else if(uSt==1){float fx=q.x*uN;float i=floor(fx),f=fract(fx);float x=(i+.5)/uN;float h=max(vs(x),.04);float yy=abs(q.y-.5)*2.;float fb=(f-.14)/.72;
+if(fb>=0.&&fb<=1.&&yy<=h){vec4 sc=shade(x,fb,yy,h);c=sc.rgb;a=sc.a;}
+float g=exp(-(max(0.,yy-h)*9.+max(0.,max(-fb,fb-1.))*2.2))*uGl*.42;if(g>a){c=base(x,min(yy,h));a=g;}}
+else if(uSt==2){float h=max(vs(q.x),.03)*sin(3.14159*q.x)*(.82+.18*sin(q.x*9.+uT*3.));float cy=uRef>.5?.42:.5;float hh=uRef>.5?.4:.5;float yy=abs(q.y-cy)/hh;float t=clamp(yy/max(h,.03),0.,1.);
+float m=smoothstep(h+.025,h-.01,yy);c=base(q.x,t)*(.5+.5*t*t)+pow(t,7.)*.75+exp(-sq((t-.45)*5.))*.18;a=m*(.55+.45*t);
+float g=exp(-max(0.,yy-h)*11.)*uGl*.4;if(g>a){c=base(q.x,1.);a=g;}
+if(uRef>.5&&q.y>cy+hh*.55){float y2=abs((cy+hh*1.25-q.y)+hh*.0)/hh;float m2=smoothstep(h*.6+.02,h*.6-.01,abs(q.y-(cy+hh*1.1))/hh);float fa=m2*.3;if(fa>a){c=base(q.x,.8);a=fa;}}}
+else if(uSt==3){float tp=sin(3.14159*q.x);float g0=q.x*uN-.5;float i=floor(g0),f=fract(g0);float s1=mod(i,2.)<.5?1.:-1.;float a1=s1*val((i+.5)/uN),a2=-s1*val((i+1.5)/uN);
+float y0=.5+mix(a1,a2,f)*.46*tp;float sl=(a2-a1)*.46*tp*uN*uR.w/(uR.z*uOA);float d=abs(q.y-y0)*uR.w/sqrt(1.+sl*sl);
+a=smoothstep(.0065,.0025,d)+exp(-d*65.)*uGl*.8;c=mix(base(q.x,.5+abs(y0-.5)),vec3(1.),smoothstep(.004,0.,d)*.75);}
+else{vec2 e=min(q,1.-q);vec2 ep=e*vec2(uR.z*uOA,uR.w);bool hz=ep.y<ep.x;float along=hz?q.x:q.y;float dist=hz?ep.y:ep.x;float len=hz?uR.z*uOA:uR.w;
+float nn=max(4.,floor(uN*len/max(uR.z*uOA,.01)));float fx=along*nn;float i=floor(fx),f=fract(fx);float x=abs((i+.5)/nn*2.-1.);float h=max(val(x),.05)*min(uR.w,uR.z*uOA)*.24;
+float bm=step(.2,f)*step(f,.8);float line=smoothstep(.0055,.002,dist);if(bm>.5&&dist<=h){vec4 sc=shade(x,(f-.2)/.6,dist/max(h,.001),1.);c=sc.rgb;a=1.;}
+float g=exp(-max(0.,dist-h)*55.)*bm*uGl*.45;if(g>a){c=base(x,.9);a=g;}if(line>a){c=mix(base(x,.6),vec3(1.),.4);a=line;}}}
 gl_FragColor=vec4(c,clamp(a,0.,1.)*uOp);}`;
 function prog(fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh)}
   gl.bindAttribLocation(p,0,"p");gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
@@ -401,21 +438,21 @@ function drawFrame(t){if(!gl)return;sizeTargets();const f=frameAt(t);curT=t;
   if(f.b>=0){const B=P.clips[f.b];renderClip(B,f.t-L.s[f.b],TB,1);k=TRK[A.tr.t];if(k==null||k<0)k=0;p=f.p}
   const pr=k>=19?PR.tr2:PR.tr,u=pr.u;pass(pr,null,cv.width,cv.height);bindTex(0,TA.tex,u.uA);bindTex(1,(f.b>=0?TB:TA).tex,u.uB);gl.uniform1f(u.uP,p);gl.uniform1f(u.uOA,cv.width/cv.height);gl.uniform1i(u.uT,k);quadDraw();drawViz(t)}
 /* ---------- גלי קול: ניתוח המוזיקה וציור ---------- */
-const VIZ_T=[["none","בלי"],["bars","עמודות"],["mirror","עמודות כפולות"],["wave","גל"],["line","קו רדיו"],["led","נורות"],["circle","עיגול"]];
-const VIZ_C=[["classic","קלאסי"],["rainbow","צבעוני"],["gold","זהב"],["silver","כסף"],["neon","ניאון"],["fire","אש"],["white","לבן"],["brand","סגול"]];
+const VIZ_T=[["none","בלי"],["bars","עמודות"],["mirror","עמודות כפולות"],["wave","גל"],["line","קו דופק"],["led","אקולייזר קלאסי"],["circle","עיגול"],["dots","נקודות"],["frame","מסגרת"],["rings","טבעות"]];
+const VIZ_C=[["classic","קלאסי"],["rainbow","צבעוני"],["gold","זהב"],["silver","כסף"],["neon","ניאון"],["fire","אש"],["white","לבן"],["brand","סגול"],["crystal","קריסטל"],["ice","קרח"]];
 const VB=48;
 const VZ=()=>P.viz||(P.viz={type:"none",col:"classic",x:.5,y:.82,w:.86,h:.2,op:1,n:32});
 function specOf(m){if(m.spec)return m.spec;const buf=m.buf,sr=buf.sampleRate,N=1024,fps=30,hop=sr/fps,frames=Math.max(1,Math.floor((buf.length-N)/hop));
   const a=buf.getChannelData(0),b=buf.numberOfChannels>1?buf.getChannelData(1):a,win=new Float32Array(N),cs=new Float32Array(N/2),sn=new Float32Array(N/2),rev=new Uint16Array(N);
   for(let i=0;i<N;i++)win[i]=.5-.5*Math.cos(2*Math.PI*i/(N-1));for(let i=0;i<N/2;i++){cs[i]=Math.cos(2*Math.PI*i/N);sn[i]=-Math.sin(2*Math.PI*i/N)}
   for(let i=0,bits=Math.log2(N);i<N;i++){let r=0;for(let k=0;k<bits;k++)r|=((i>>k)&1)<<(bits-1-k);rev[i]=r}
-  const edges=[];for(let k=0;k<=VB;k++)edges.push(Math.max(1,Math.min(N/2-1,Math.round(55*Math.pow(11000/55,k/VB)/sr*N))));
+  const edges=[];for(let k=0;k<=VB;k++)edges.push(Math.max(1,Math.min(N/2-1,Math.round(55*Math.pow(7500/55,k/VB)/sr*N))));
   const re=new Float32Array(N),im=new Float32Array(N),data=new Float32Array(frames*VB);
   for(let f=0;f<frames;f++){const o=Math.floor(f*hop);for(let i=0;i<N;i++){re[rev[i]]=(a[o+i]+b[o+i])*.5*win[i];im[rev[i]]=0}
     for(let sz=2;sz<=N;sz<<=1){const h=sz>>1,st=N/sz;for(let i=0;i<N;i+=sz)for(let j=0,k=0;j<h;j++,k+=st){const xr=re[i+j+h]*cs[k]-im[i+j+h]*sn[k],xi=re[i+j+h]*sn[k]+im[i+j+h]*cs[k];re[i+j+h]=re[i+j]-xr;im[i+j+h]=im[i+j]-xi;re[i+j]+=xr;im[i+j]+=xi}}
     for(let k=0;k<VB;k++){let lo=edges[k],hi=Math.max(lo+1,edges[k+1]),s2=0;for(let i=lo;i<hi;i++)s2+=Math.hypot(re[i],im[i]);data[f*VB+k]=Math.log10(1+s2/(hi-lo)*(1+k*.12))}}
   for(let k=0;k<VB;k++){const col=[];for(let f=0;f<frames;f+=3)col.push(data[f*VB+k]);col.sort((x,y)=>x-y);const mx=col[Math.floor(col.length*.97)]||1e-6;let pv=0;
-    for(let f=0;f<frames;f++){let x=Math.min(1,data[f*VB+k]/mx);x=x*x;pv=Math.max(x,pv*.8);data[f*VB+k]=pv}}
+    for(let f=0;f<frames;f++){let x=Math.min(1,data[f*VB+k]/mx);x=Math.pow(x,1.5);pv=Math.max(x,pv*.8);data[f*VB+k]=pv}}
   return m.spec={fps,frames,data}}
 const vizBuf=new Uint8Array(VB);
 function drawViz(t){const z=P.viz;if(!z||z.type==="none"||!P.tracks.length)return;vizBuf.fill(0);
@@ -423,7 +460,7 @@ function drawViz(t){const z=P.viz;if(!z||z.type==="none"||!P.tracks.length)retur
     for(let k=0;k<VB;k++){const x=Math.round(sp.data[f*VB+k]*g*255);if(x>vizBuf[k])vizBuf[k]=x}}
   const u=PR.viz.u;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.useProgram(PR.viz.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,vizTex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,VB,1,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,vizBuf);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.uniform1i(u.uV,0);
-  const zs=z.s||1;gl.uniform4f(u.uR,z.x,z.y,z.w*zs,z.h*zs);gl.uniform1f(u.uOA,cv.width/cv.height);gl.uniform1f(u.uOp,z.op);gl.uniform1f(u.uN,z.n);gl.uniform1f(u.uT,t);
+  const zs=z.s||1;gl.uniform4f(u.uR,z.x,z.y,z.w*zs,z.h*zs);gl.uniform1f(u.uOA,cv.width/cv.height);gl.uniform1f(u.uOp,z.op);gl.uniform1f(u.uN,z.n);gl.uniform1f(u.uT,t);let bs=0;for(let k=0;k<6;k++)bs+=vizBuf[k];gl.uniform1f(u.uBass,bs/1530);gl.uniform1f(u.uRef,z.ref===false?0:1);gl.uniform1f(u.uSym,z.sym===false?0:1);gl.uniform1f(u.uGl,z.glow==null?.7:z.glow);
   gl.uniform1i(u.uSt,Math.max(0,VIZ_T.findIndex(x=>x[0]===z.type)-1));gl.uniform1i(u.uCo,Math.max(0,VIZ_C.findIndex(x=>x[0]===z.col)));
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);quadDraw();gl.disable(gl.BLEND)}
 /* מכין את מה שצריך סביב זמן t (וידאו במקום הנכון, התמונה הבאה נטענת) */
@@ -597,6 +634,9 @@ function openTool(k){const c=P.clips[sel],i=sel;
     chipGrid(b,VIZ_C,z.col,x=>{z.col=x;go()});
     const h2=el("div","row");h2.style.cssText="margin:10px 0 4px;font-weight:700;font-size:13.5px;color:var(--mut)";h2.textContent="מיקום (אפשר גם לגרור על התמונה)";b.appendChild(h2);
     btnRow(b,[["⬆️ למעלה",()=>{z.x=.5;z.y=.16;live()}],["⏺ באמצע",()=>{z.x=.5;z.y=.5;live()}],["⬇️ למטה",()=>{z.x=.5;z.y=.84;live()}]]);
+    slider(b,"זוהר",0,1.5,.01,z.glow==null?.7:z.glow,x=>Math.round(x*100)+"%",x=>{z.glow=x;live()});
+    chipGrid(b,[["1","🪞 עם השתקפות על הרצפה"],["0","בלי השתקפות"]],z.ref===false?"0":"1",x=>{z.ref=x==="1";live()});
+    chipGrid(b,[["1","↔️ סימטרי (הבס באמצע)"],["0","רגיל (הבס בצד)"]],z.sym===false?"0":"1",x=>{z.sym=x==="1";live()});
     slider(b,"רוחב",.15,1,.01,z.w,x=>Math.round(x*100)+"%",x=>{z.w=x;live()});
     slider(b,"גובה",.04,.7,.01,z.h,x=>Math.round(x*100)+"%",x=>{z.h=x;live()});
     slider(b,"מספר עמודות",8,64,1,z.n,x=>String(x),x=>{z.n=x;live()});
