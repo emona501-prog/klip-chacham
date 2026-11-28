@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#0f0d1a">
 <title>קליפ חכם</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#0f0d1a;--card:#1b1830;--card2:#262245;--line:#34305a;--tx:#f3f1ff;--mut:#a39fc4;--a1:#8b5cf6;--a2:#ec4899;--ok:#34d399;--bad:#f87171}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -21,7 +23,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .btn:disabled{opacity:.45}
 /* start */
 #start{overflow:auto;padding-left:18px;padding-right:18px;align-items:center}
-.logo{margin-top:26px;width:86px;height:86px;border-radius:24px;display:grid;place-items:center;font-size:44px;box-shadow:0 10px 30px #8b5cf655,inset 0 2px 0 #fff4}
+.logo{margin-top:26px;width:104px;height:104px;border-radius:26px;display:grid;place-items:center;font-size:48px;box-shadow:0 10px 34px #8b5cf666;object-fit:cover}
+#intro{position:fixed;inset:0;z-index:90;background:#05060f;display:grid;place-items:center}
+#intro video{width:100%;max-height:100%;object-fit:contain}
+#intro .sk{position:absolute;bottom:calc(26px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:10px}
+#intro button{background:#ffffff22;color:#fff;border-radius:999px;padding:10px 20px;font-weight:700;backdrop-filter:blur(8px)}
 h1{margin:12px 0 2px;font-size:30px}
 .sub{color:var(--mut);text-align:center;margin:0 0 16px}
 #drop{width:100%;max-width:520px;border:2px dashed var(--line);border-radius:20px;padding:22px 16px;text-align:center;background:var(--card)}
@@ -107,7 +113,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
 </head>
 <body>
 <div id="start" class="screen">
-  <div class="logo grad">🎬</div>
+  <img class="logo" src="icon-192.png" alt="קליפ חכם" onerror="this.outerHTML='<div class=&quot;logo grad&quot;>🎬</div>'">
   <h1>קליפ חכם</h1>
   <p class="sub">זורקים תמונות, סרטונים ומוזיקה – ומקבלים קליפ מוכן</p>
   <button id="drop"><b>➕ בחר תמונות, סרטונים ושירים</b><small>אפשר לבחור הכול ביחד, ואפשר להוסיף עוד אחר כך</small></button>
@@ -117,7 +123,8 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <div class="sec"><label>צורת המסך</label><div class="chips" id="ratioC"></div></div>
   <button id="go" class="btn pri" disabled>✨ צור לי קליפ</button>
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
-  <div class="ver">גרסה 0.3.0 · חי אפליקציות 💜</div>
+  <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
+  <div class="ver">גרסה 0.3.1 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -147,6 +154,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <div id="busyNote"></div>
   <div id="busyBtns"></div>
 </div></div>
+<div id="intro" hidden><video playsinline preload="auto"></video><div class="sk"><button id="introSnd">🔊 עם קול</button><button id="introSkip">דלג ›</button></div></div>
 <div id="toast"></div>
 <input type="file" id="pick" multiple accept="image/*,video/*,audio/*" hidden>
 <script>"use strict";
@@ -2641,7 +2649,13 @@ window.__klipBack=()=>{if(!$("#sheet").hidden){closeSheet();return true}if(!$("#
 /* קבצים ששותפו אל האפליקציה */
 window.__klipAddFiles=f=>addFiles(f,!$("#edit").hidden);
 
+/* סרטון הפתיחה: מתנגן בפעם הראשונה, ואפשר לראות שוב מהכפתור */
+function showIntro(withSound){const box=$("#intro"),v=box.querySelector("video");const done=()=>{try{v.pause()}catch(e){}box.hidden=true;try{localStorage.setItem("klip.intro","1")}catch(e){}};
+  v.src="intro.mp4";v.muted=!withSound;$("#introSnd").hidden=!!withSound;v.onended=done;v.onerror=done;$("#introSkip").onclick=done;$("#introSnd").onclick=()=>{v.muted=false;$("#introSnd").hidden=true};
+  box.hidden=false;v.currentTime=0;v.play().catch(()=>{v.muted=true;$("#introSnd").hidden=false;v.play().catch(done)})}
+$("#introB").onclick=()=>showIntro(true);
 (async function boot(){
+  try{if(!localStorage.getItem("klip.intro"))showIntro(false)}catch(e){}
   try{initGL()}catch(e){alert("שגיאה בהפעלת הגרפיקה: "+e.message)}
   renderStart();renderTools();updUndo();
   try{const d=await db();const recs=await new Promise(ok=>{const out=[];const tx=d.transaction("files");const cur=tx.objectStore("files").openCursor();cur.onsuccess=()=>{const c=cur.result;if(c){out.push([c.key,c.value]);c.continue()}else ok(out)};cur.onerror=()=>ok(out)});

@@ -585,7 +585,13 @@ window.__klipBack=()=>{if(!$("#sheet").hidden){closeSheet();return true}if(!$("#
 /* קבצים ששותפו אל האפליקציה */
 window.__klipAddFiles=f=>addFiles(f,!$("#edit").hidden);
 
+/* סרטון הפתיחה: מתנגן בפעם הראשונה, ואפשר לראות שוב מהכפתור */
+function showIntro(withSound){const box=$("#intro"),v=box.querySelector("video");const done=()=>{try{v.pause()}catch(e){}box.hidden=true;try{localStorage.setItem("klip.intro","1")}catch(e){}};
+  v.src="intro.mp4";v.muted=!withSound;$("#introSnd").hidden=!!withSound;v.onended=done;v.onerror=done;$("#introSkip").onclick=done;$("#introSnd").onclick=()=>{v.muted=false;$("#introSnd").hidden=true};
+  box.hidden=false;v.currentTime=0;v.play().catch(()=>{v.muted=true;$("#introSnd").hidden=false;v.play().catch(done)})}
+$("#introB").onclick=()=>showIntro(true);
 (async function boot(){
+  try{if(!localStorage.getItem("klip.intro"))showIntro(false)}catch(e){}
   try{initGL()}catch(e){alert("שגיאה בהפעלת הגרפיקה: "+e.message)}
   renderStart();renderTools();updUndo();
   try{const d=await db();const recs=await new Promise(ok=>{const out=[];const tx=d.transaction("files");const cur=tx.objectStore("files").openCursor();cur.onsuccess=()=>{const c=cur.result;if(c){out.push([c.key,c.value]);c.continue()}else ok(out)};cur.onerror=()=>ok(out)});
