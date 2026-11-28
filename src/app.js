@@ -246,7 +246,7 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 v;uniform sampler2D uS;uniform float uT,uD,uB,uOA;uniform int uFx;`+GL_COMMON+`
+varying vec2 v;uniform sampler2D uS;uniform float uT,uD,uB,uOA,uI;uniform int uFx;`+GL_COMMON+`
 vec3 T(vec2 u){return texture2D(uS,vec2(u.x,1.-u.y)).rgb;}
 vec3 Z(vec2 u,float sc){return T(mr(.5+(u-.5)/sc));}
 float spark(vec2 uv,float n,float t,float sd){vec2 g=uv*vec2(n*uOA,n);vec2 id=floor(g);vec2 f=fract(g)-.5;float h=hash(id+sd);if(h<.28)return 0.;vec2 d=f-(vec2(hash(id+sd+1.3),hash(id+sd+2.7))-.5)*.5;float tw=pow(max(0.,sin(t*(1.5+h*3.)+h*40.)),6.);float sz=.6+h;d/=sz;return (exp(-dot(d,d)*190.)+.6*(exp(-abs(d.x)*70.)*exp(-abs(d.y)*7.)+exp(-abs(d.y)*70.)*exp(-abs(d.x)*7.)))*tw;}
@@ -287,7 +287,7 @@ else if(uFx==29){c=T(v);float q=v.x*.7+v.y*.3;float ph=fract(uT/4.);float l1=exp
 else if(uFx==32){c=T(vec2(v.x<.5?v.x:1.-v.x,v.y));}
 else if(uFx==33){c=T(vec2(v.x,v.y<.5?v.y:1.-v.y));}
 else c=T(v);
-gl_FragColor=vec4(c,1.);}`;
+gl_FragColor=vec4(clamp(mix(T(v),c,uI),0.,1.),1.);}`;
 function prog(fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh)}
   gl.bindAttribLocation(p,0,"p");gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
   const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name]=gl.getUniformLocation(p,a.name)}return{p,u}}
@@ -317,20 +317,21 @@ function imgTex(m){let e=TX.get(m.id);if(e){e.last=performance.now();return e}
 const VE=new Map();
 function vel(c){let e=VE.get(c.id);if(!e){e=el("video");e.playsInline=true;e.preload="auto";e.src=media(c).url;e.muted=true;VE.set(c.id,e)}return e}
 function gcVideos(keep){for(const[id,e]of VE)if(!keep.has(id)){try{e.pause();e.removeAttribute("src");e.load()}catch(x){}VE.delete(id)}}
-function syncVideo(c,tau,active){const e=vel(c),m=media(c);const st=clamp(c.a+tau*c.speed,0,Math.max(0,m.dur-.04));
-  const v=active?clamp(c.vol,0,1):0;e.muted=v<=0||exporting;if(!e.muted)e.volume=v;
-  if(playing&&active){e.playbackRate=clamp(c.speed,.25,4);if(e.paused){if(Math.abs(e.currentTime-st)>.06)e.currentTime=st;e.play().catch(()=>{})}else if(Math.abs(e.currentTime-st)>.4)e.currentTime=st}
+const srcT=(c,tau)=>c.rev?c.b-tau*c.speed:c.a+tau*c.speed;
+function syncVideo(c,tau,active){const e=vel(c),m=media(c);const st=clamp(srcT(c,tau),0,Math.max(0,m.dur-.04));
+  const v=active&&!c.rev?clamp(c.vol,0,1):0;e.muted=v<=0||exporting;if(!e.muted)e.volume=v;
+  if(playing&&active&&!c.rev){e.playbackRate=clamp(c.speed,.1,8);if(e.paused){if(Math.abs(e.currentTime-st)>.06)e.currentTime=st;e.play().catch(()=>{})}else if(Math.abs(e.currentTime-st)>.4)e.currentTime=st}
   else{if(!e.paused)e.pause();if(!e.seeking&&Math.abs(e.currentTime-st)>.04)e.currentTime=st}}
 async function seekExact(c,tau){const e=vel(c),m=media(c);if(e.readyState<1)await once(e,"loadedmetadata",6000);
-  const st=clamp(c.a+tau*c.speed,0,Math.max(0,m.dur-.05));
+  const st=clamp(srcT(c,tau),0,Math.max(0,m.dur-.05));
   if(Math.abs(e.currentTime-st)>.001||e.readyState<2){await new Promise(res=>{let dn=false;const f=()=>{if(dn)return;dn=true;e.removeEventListener("seeked",f);res()};e.addEventListener("seeked",f);e.currentTime=st;setTimeout(f,3000)})}
   for(let i=0;i<60&&e.readyState<2;i++)await sleep(25)}
 
 function rotM(c){const k=((c.rot%4)+4)%4;const R=[[1,0,0,1],[0,-1,1,0],[-1,0,0,-1],[0,1,-1,0]][k];let[a,b,cc,d]=R;if(c.flip){a=-a;b=-b}return new Float32Array([a,b,cc,d])}
-function motionAt(c,p,fill,oa){const k=fill?1:.5;switch(c.motion){
+function motionAt(c,p,fill,oa){const mk=c.mk==null?1:c.mk,k=(fill?1:.5)*mk;const zb=fill?1+.12*mk:1;switch(c.motion){
   case"in":return[1+.13*k*p,0,0];case"out":return[1+.13*k*(1-p),0,0];
-  case"left":return[fill?1.12:1,(.5-p)*.1*oa*k,0];case"right":return[fill?1.12:1,(p-.5)*.1*oa*k,0];
-  case"up":return[fill?1.12:1,0,(.5-p)*.1*k];case"down":return[fill?1.12:1,0,(p-.5)*.1*k];default:return[1,0,0]}}
+  case"left":return[zb,(.5-p)*.1*oa*k,0];case"right":return[zb,(p-.5)*.1*oa*k,0];
+  case"up":return[zb,0,(.5-p)*.1*k];case"down":return[zb,0,(p-.5)*.1*k];default:return[1,0,0]}}
 function hex3(h){const n=parseInt((h||"#000000").slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
 /* מצייר קטע אחד אל יעד */
 function renderClip(c,tau,target,slot){const m=media(c);let tex=null;
@@ -351,7 +352,7 @@ function renderClip(c,tau,target,slot){const m=media(c);let tex=null;
   const f=FILT[c.filt]?FILT[c.filt][1]:{},a=c.adj||{},g=k=>(f[k]||0)+(a[k]||0);
   gl.uniform1f(u.uBr,g("br")*.5);gl.uniform1f(u.uCo,g("co"));gl.uniform1f(u.uSa,Math.max(-1,g("sa")));gl.uniform1f(u.uWa,g("wa"));gl.uniform1f(u.uVi,clamp(g("vi"),0,1));gl.uniform1f(u.uFa,clamp(g("fa"),0,1));
   gl.uniform1f(u.uTa,f.ta||0);gl.uniform3fv(u.uTint,f.tint||[1,1,1]);quadDraw();
-  if(fxk){const x=PR.fx.u;pass(PR.fx,target);bindTex(0,TC.tex,x.uS);gl.uniform1f(x.uT,tau);gl.uniform1f(x.uD,cdur(c));gl.uniform1f(x.uB,beatPhase(curT));gl.uniform1f(x.uOA,oa);gl.uniform1i(x.uFx,fxk);quadDraw()}
+  if(fxk){const x=PR.fx.u;pass(PR.fx,target);bindTex(0,TC.tex,x.uS);const fs=c.fxs||1;gl.uniform1f(x.uT,tau*fs);gl.uniform1f(x.uD,cdur(c)*fs);gl.uniform1f(x.uI,c.fxi==null?1:c.fxi);gl.uniform1f(x.uB,beatPhase(curT));gl.uniform1f(x.uOA,oa);gl.uniform1i(x.uFx,fxk);quadDraw()}
   return true}
 let BG={k:"",a:[]};
 function beatPhase(t){const k=P.tracks.map(x=>x.m+":"+x.a+":"+x.b).join("|")+"|"+P.opts.xf+"|"+Math.ceil(L.total);if(BG.k!==k)BG={k,a:beatGrid(L.total+1)};const a=BG.a;if(a.length<2)return(t/.5)%1;
@@ -461,7 +462,7 @@ function openTool(k){const c=P.clips[sel],i=sel;
   if(k==="del"){pushUndo();P.clips.splice(i,1);sel=Math.min(i,P.clips.length-1);closeSheet();return changed(true)}
   if(k==="mvL"||k==="mvR"){const j=i+(k==="mvL"?-1:1);if(j<0||j>=P.clips.length)return;pushUndo();[P.clips[i],P.clips[j]]=[P.clips[j],P.clips[i]];sel=j;return changed(true)}
   if(k==="split"){const t=now(),tau=t-L.s[i];if(!(tau>.3&&cdur(c)-tau>.3)){toast("עמוד עם הסמן באמצע הקטע שרוצים לפצל");return}
-    pushUndo();const d=JSON.parse(JSON.stringify(c));d.id=uid();if(isVid(c)){c.b=c.a+tau*c.speed;d.a=c.b}else{d.dur=c.dur-tau;c.dur=tau}c.tr={t:"none",d:c.tr.d};P.clips.splice(i+1,0,d);return changed(true)}
+    pushUndo();const d=JSON.parse(JSON.stringify(c));d.id=uid();if(isVid(c)){if(c.rev){const x=c.b-tau*c.speed;c.a=x;d.b=x}else{c.b=c.a+tau*c.speed;d.a=c.b}}else{d.dur=c.dur-tau;c.dur=tau}c.tr={t:"none",d:c.tr.d};P.clips.splice(i+1,0,d);return changed(true)}
   if(k==="dur"){const m=media(c);
     if(m.kind==="image"){const b=sheet("⏱️ כמה זמן התמונה מוצגת","גוררים כדי לקצר או להאריך את התמונה. הקליפ מתעדכן מיד.");slider(b,"אורך",.5,15,.1,c.dur,x=>x.toFixed(1)+" שנ'",x=>{c.dur=x;live()})}
     else{const b=sheet("⏱️ חיתוך הסרטון","בוחרים מאיפה הסרטון מתחיל ואיפה הוא נגמר. התמונה קופצת למקום שבחרת כדי שתראה בדיוק.");
@@ -483,10 +484,15 @@ function openTool(k){const c=P.clips[sel],i=sel;
   if(k==="filt"){const b=sheet("✨ פילטר","מראה מוכן בלחיצה אחת.");chipGrid(b,Object.entries(FILT).map(([k2,f])=>[k2,f[0]]),c.filt,x=>{c.filt=x;live()});
     btnRow(b,[["החל על כל הקטעים",()=>{P.clips.forEach(x=>x.filt=c.filt);live();toast("הוחל על כל הקליפ")}]]);return}
   if(k==="fx"){const b=sheet("🪄 אפקט על הקטע","אפקט שרץ על כל הקטע: נצנוצים, קונפטי, מסגרת נייר, פעימה לפי קצב המוזיקה ועוד. כל בחירה מתנגנת מיד. אפקטי \"קצב\" פועמים לפי הביט של השיר.");
-    btnRow(b,[["החל על כל הקטעים",()=>{P.clips.forEach(x=>x.fx=c.fx);live();toast("הוחל על כל הקליפ")}],["הסר מכל הקטעים",()=>{P.clips.forEach(x=>x.fx="none");live();toast("האפקטים הוסרו")}]]);
+    btnRow(b,[["החל על כל הקטעים",()=>{P.clips.forEach(x=>{x.fx=c.fx;x.fxs=c.fxs;x.fxi=c.fxi});live();toast("הוחל על כל הקליפ")}],["הסר מכל הקטעים",()=>{P.clips.forEach(x=>x.fx="none");live();toast("האפקטים הוסרו")}]]);
+    slider(b,"מהירות",.25,3,.05,c.fxs||1,x=>"x"+x.toFixed(2),x=>{c.fxs=x;live()});slider(b,"עוצמה",0,1.6,.02,c.fxi==null?1:c.fxi,x=>Math.round(x*100)+"%",x=>{c.fxi=x;live()});
     FX.forEach(t=>t.lbl=t[1]);chipGroups(b,FX,3,c.fx||"none",x=>{c.fx=x;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});return}
-  if(k==="mot"){const b=sheet("🎥 תנועה","תנועה עדינה שנותנת חיים לתמונה: התקרבות, התרחקות או תזוזה לצד.");chipGrid(b,Object.entries(MOT),c.motion,x=>{c.motion=x;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});return}
-  if(k==="speed"){const b=sheet("⏩ מהירות הסרטון","פחות מ-1 זה הילוך איטי, יותר מ-1 זה מהיר.");slider(b,"מהירות",.25,4,.05,c.speed,x=>"x"+x.toFixed(2),x=>{c.speed=x;live();renderTL()});return}
+  if(k==="mot"){const b=sheet("🎥 תנועה","תנועה עדינה שנותנת חיים לתמונה: התקרבות, התרחקות או תזוזה לצד.");slider(b,"עוצמת התנועה",0,3,.05,c.mk==null?1:c.mk,x=>Math.round(x*100)+"%",x=>{c.mk=x;live()});chipGrid(b,Object.entries(MOT),c.motion,x=>{c.motion=x;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});
+    btnRow(b,[["החל את העוצמה על כל הקטעים",()=>{P.clips.forEach(x=>x.mk=c.mk);live();toast("הוחל על כל הקליפ")}]]);return}
+  if(k==="speed"){const b=sheet("⏩ מהירות וכיוון הסרטון","פחות מ-1 זה הילוך איטי, יותר מ-1 זה מהיר. \"הפוך\" מנגן את הסרטון מהסוף להתחלה. סרטון הפוך מתנגן בלי קול, ובתצוגה המקדימה הוא עלול לקפץ מעט; בקובץ המיוצא הוא חלק.");
+    const sl=slider(b,"מהירות",.1,8,.05,c.speed,x=>"x"+x.toFixed(2),x=>{c.speed=x;live();renderTL()});
+    btnRow(b,[.25,.5,1,2,4].map(x=>["x"+x,()=>{c.speed=x;sl.value=x;sl.oninput()}]));
+    chipGrid(b,[["f","▶️ רגיל"],["r","⏪ הפוך (מהסוף להתחלה)"]],c.rev?"r":"f",x=>{c.rev=x==="r";live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});return}
   if(k==="vol"){const b=sheet("🔊 עוצמת הקול של הסרטון","0 משתיק את הסרטון כך שנשמעת רק המוזיקה.");slider(b,"עוצמה",0,1,.01,c.vol,x=>Math.round(x*100)+"%",x=>{c.vol=x;live()});return}
   if(k==="ratio"){const b=sheet("📐 צורת המסך","לאורך מתאים לסטטוס ולוואטסאפ, לרוחב מתאים ליוטיוב ולמסך מחשב.");chipGrid(b,Object.entries(RATIOS).map(([k2])=>[k2,RATIO_N[k2]]),P.ratio,x=>{P.ratio=x;P.clips.forEach(q=>{if(q.fa)autoFit(q)});fitCanvas();live();renderTL()});return}
   if(k==="auto"){const b=sheet("🎲 סידור חכם מחדש","האפליקציה בוחרת מחדש אורכים, מעברים ותנועה לפי הסגנון, ומתאימה את החיתוכים לקצב המוזיקה. סדר הקטעים שלך נשמר.");
@@ -516,7 +522,7 @@ async function pickVideoCfg(w,h,br){if(typeof VideoEncoder==="undefined")return 
     const cfg={codec,width:w,height:h,bitrate:br,framerate:30,hardwareAcceleration:hw,latencyMode:"quality"};if(mx==="avc")cfg.avc={format:"avc"};
     try{const r=await VideoEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx}}catch(e){}}return null}
 async function pickAudioCfg(){if(typeof AudioEncoder==="undefined")return null;for(const[codec,mx]of[["mp4a.40.2","aac"],["opus","opus"]]){const cfg={codec,sampleRate:48000,numberOfChannels:2,bitrate:160000};try{const r=await AudioEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx}}catch(e){}}return null}
-async function mixAudio(total,note){const vids=P.clips.map((c,i)=>({c,i})).filter(x=>isVid(x.c)&&x.c.vol>0);if(!P.tracks.length&&!vids.length)return null;
+async function mixAudio(total,note){const vids=P.clips.map((c,i)=>({c,i})).filter(x=>isVid(x.c)&&x.c.vol>0&&!x.c.rev);if(!P.tracks.length&&!vids.length)return null;
   for(const{c}of vids){const m=media(c);if(m.abuf===undefined){note("קורא את הקול של הסרטונים…");try{const oc=new OfflineAudioContext(2,1,48000);m.abuf=await oc.decodeAudioData(await m.file.arrayBuffer())}catch(e){m.abuf=null}}}
   const oc=new OfflineAudioContext(2,Math.ceil(total*48000),48000);scheduleMusic(oc,oc.destination,0,0,total);
   for(const{c,i}of vids){const m=media(c);if(!m.abuf)continue;const src=oc.createBufferSource(),g=oc.createGain();src.buffer=m.abuf;src.playbackRate.value=c.speed;src.connect(g);g.connect(oc.destination);
