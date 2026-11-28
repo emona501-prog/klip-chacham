@@ -34,6 +34,12 @@ const FILT={none:["מקורי",{}],bright:["בהיר",{br:.07,co:.06,sa:.1}],war
 const MOT={none:"בלי תנועה",in:"זום פנימה",out:"זום החוצה",left:"תזוזה שמאלה",right:"תזוזה ימינה",up:"תזוזה למעלה",down:"תזוזה למטה"};
 const ADJ=[["br","בהירות"],["co","ניגודיות"],["sa","רוויה"],["wa","חמימות"],["vi","הצללת פינות"],["fa","דהייה"]];
 
+/* ספריית המנגינות המובנות (הקבצים בתיקייה music) */
+const LIB=[
+  {id:"nigun-arba-bavot",n:"ניגון ארבע בבות",cat:"🕯️ ניגוני נשמה",dur:132},
+  {id:"nigun-breslov-2",n:"ניגון ברסלב 2",cat:"🕯️ ניגוני נשמה",dur:139},
+  {id:"nigun-haneshamot",n:"ניגון הנשמות",cat:"🕯️ ניגוני נשמה",dur:119}
+];
 const M=new Map();              // קבצי המדיה
 let P=newProject();             // הפרויקט
 function newProject(){return{v:1,ratio:"auto",style:"happy",clips:[],tracks:[],opts:{xf:2.5,mvol:1}}}
@@ -417,7 +423,7 @@ function renderStart(){const all=[...M.values()],im=all.filter(m=>m.kind==="imag
 let startRatio="auto";
 async function removeMedia(id){const m=M.get(id);if(!m)return;M.delete(id);URL.revokeObjectURL(m.url);idb("files","readwrite",s=>s.delete(id));
   P.clips=P.clips.filter(c=>c.m!==id);P.tracks=P.tracks.filter(t=>t.m!==id);saveSoon();renderStart()}
-function show(scr){$("#start").hidden=scr!=="start";$("#edit").hidden=scr!=="edit";if(scr==="edit"){if(sel<0&&P.clips.length)sel=0;fitCanvas();changed(true)}else{if(playing)pause();closeSheet();renderStart()}}
+function show(scr){libStop();$("#start").hidden=scr!=="start";$("#edit").hidden=scr!=="edit";if(scr==="edit"){if(sel<0&&P.clips.length)sel=0;fitCanvas();changed(true)}else{if(playing)pause();closeSheet();renderStart()}}
 
 /* ---------- קנבס ---------- */
 function fitCanvas(){const oa=outAspect(),sh=720;let w,h;if(oa>=1){h=sh;w=Math.round(sh*oa/2)*2}else{w=sh;h=Math.round(sh/oa/2)*2}
@@ -445,7 +451,7 @@ let shSnap=null;
 function sheet(title,help){if(!$("#sheet").hidden)closeSheet();shSnap=snap();$("#shT").textContent=title;$("#shHelp").textContent=help||"";$("#shHelp").hidden=true;$("#shQ").hidden=!help;const b=$("#shB");b.innerHTML="";$("#sheet").hidden=false;$("#edit").classList.add("sh");requestAnimationFrame(shFit);return b}
 function shFit(){const o=!$("#sheet").hidden;$("#edit").style.paddingBottom=o?$("#sheet").offsetHeight+"px":"";fitCanvas()}
 try{new ResizeObserver(shFit).observe($("#sheet"))}catch(e){}
-function closeSheet(){if($("#sheet").hidden)return;$("#sheet").hidden=true;$("#edit").classList.remove("sh");shFit();if(shSnap&&shSnap!==snap()){undo.push(shSnap);if(undo.length>40)undo.shift();redo=[];updUndo();renderTL()}shSnap=null}
+function closeSheet(){libStop();if($("#sheet").hidden)return;$("#sheet").hidden=true;$("#edit").classList.remove("sh");shFit();if(shSnap&&shSnap!==snap()){undo.push(shSnap);if(undo.length>40)undo.shift();redo=[];updUndo();renderTL()}shSnap=null}
 $("#shClose").onclick=closeSheet;$("#shQ").onclick=()=>{$("#shHelp").hidden=!$("#shHelp").hidden};
 function slider(host,label,min,max,step,val,show,on){const r=el("div","row"),a=el("span",null,label),i=el("input"),v=el("span","val",show(val));i.type="range";i.min=min;i.max=max;i.step=step;i.value=val;
   i.oninput=()=>{const x=+i.value;v.textContent=show(x);on(x)};r.append(a,i,v);host.appendChild(r);return i}
@@ -500,11 +506,27 @@ function openTool(k){const c=P.clips[sel],i=sel;
     btnRow(b,[["✨ סדר לי מחדש",()=>{autoBuild(true);changed(true);toast("סודר מחדש");pos=0;play()},1],["🎵 רק התאם לקצב המוזיקה",()=>{fitToMusic();changed(true);toast("החיתוכים הותאמו לקצב")}]]);return}
   if(k==="music")return musicSheet()}
 const fmtS=x=>x.toFixed(1)+" שנ'";
+/* ---------- ספריית מנגינות ---------- */
+let libA=null,libCur="";
+function libStop(){if(libA){try{libA.pause()}catch(e){}libA=null}libCur=""}
+async function libAdd(t,intoEditor){libStop();busy("מוריד את המנגינה…",t.n);$("#bar").hidden=true;
+  try{const r=await fetch("music/"+t.id+".mp3");if(!r.ok)throw new Error("http");const bl=await r.blob();
+    const m=await importFile(new File([bl],t.n,{type:"audio/mpeg",lastModified:Date.now()}),null,true);
+    if(intoEditor){pushUndo();P.tracks.push({m:m.id,a:0,b:m.dur,vol:1});if(P.tracks.length===1)P.clips.forEach(c=>{if(isVid(c))c.vol=0});fitToMusic();changed(true)}
+    busyOff();toast("״"+t.n+"״ נוספה"+(intoEditor?" והקליפ הותאם לקצב שלה":""));renderStart();return true}
+  catch(e){busyOff();toast("לא הצלחתי להוריד את המנגינה. בדוק את החיבור לאינטרנט",4500);return false}}
+function libSheet(intoEditor){const scr=!$("#edit").hidden;const b=scr?sheet("🎼 ספריית מנגינות","מנגינות מוכנות לפי סגנון. ▶ משמיע, ״הוסף״ מכניס את המנגינה לקליפ. המנגינה יורדת רק כשמוסיפים אותה."):null;
+  const host=b||$("#libBox");host.innerHTML="";const cats=[];LIB.forEach(t=>{if(!cats.includes(t.cat))cats.push(t.cat)});
+  for(const c of cats){const h=el("div","row");h.style.cssText="margin:10px 0 2px;font-weight:700";h.textContent=c;host.appendChild(h);
+    for(const t of LIB.filter(x=>x.cat===c)){const r=el("div","trk"),pl=el("button","q","▶"),nm=el("span"),ad=el("button","btn sm pri","הוסף");nm.textContent=t.n;
+      pl.onclick=()=>{const was=libCur===t.id;host.querySelectorAll(".q").forEach(q=>{if(q.textContent==="⏸")q.textContent="▶"});libStop();if(was)return;if(playing)pause();libA=new Audio("music/"+t.id+".mp3");libCur=t.id;pl.textContent="⏸";libA.onended=()=>{pl.textContent="▶";libCur=""};libA.onerror=()=>{pl.textContent="▶";libCur="";toast("לא הצלחתי להשמיע. בדוק את החיבור")};libA.play().catch(()=>{})};
+      ad.onclick=async()=>{ad.disabled=true;const ok=await libAdd(t,intoEditor);ad.disabled=false;if(ok){ad.textContent="✓ נוספה";if(scr)musicSheet()}};
+      r.append(pl,nm,el("small",null,fmt(t.dur)),ad);host.appendChild(r)}}}
 function musicSheet(){const b=sheet("🎵 מוזיקה","השירים מתנגנים לפי הסדר, עם מעבר חלק מאחד לשני. אם הקליפ ארוך מהמוזיקה היא מתחילה שוב, ובסוף הקליפ היא דועכת בעדינות.");
   const draw=()=>{b.innerHTML="";P.tracks.forEach((t,i)=>{const m=M.get(t.m),r=el("div","trk");const s=el("span");s.textContent=m?m.name:"?";r.appendChild(s);r.appendChild(el("small",null,fmt(t.b-t.a)+(m&&m.bpm?" · "+m.bpm+" BPM":"")));
       const up=el("button","q","↑"),rm=el("button","q","✕");up.disabled=!i;up.onclick=()=>{[P.tracks[i-1],P.tracks[i]]=[P.tracks[i],P.tracks[i-1]];live();draw()};rm.onclick=()=>{P.tracks.splice(i,1);live();draw()};r.append(up,rm);b.appendChild(r)});
     if(!P.tracks.length)b.appendChild(el("div","row","עדיין אין מוזיקה בקליפ."));
-    btnRow(b,[["➕ הוסף שיר",()=>pickFiles(true,"audio/*"),1],["🎵 התאם את הקליפ למוזיקה",()=>{fitToMusic();changed(true);toast("אורך הקליפ והחיתוכים הותאמו למוזיקה")}]]);
+    btnRow(b,[["🎼 ספריית מנגינות",()=>libSheet(true),1],["➕ שיר משלי",()=>pickFiles(true,"audio/*")],["🎵 התאם את הקליפ למוזיקה",()=>{fitToMusic();changed(true);toast("אורך הקליפ והחיתוכים הותאמו למוזיקה")}]]);
     slider(b,"עוצמת מוזיקה",0,1,.01,P.opts.mvol,x=>Math.round(x*100)+"%",x=>{P.opts.mvol=x;live()});
     if(P.tracks.length>1)slider(b,"מעבר בין שירים",0,6,.1,P.opts.xf,fmtS,x=>{P.opts.xf=x;live()});
     if(P.clips.some(isVid))btnRow(b,[["🔇 השתק את כל הסרטונים",()=>{P.clips.forEach(c=>{if(isVid(c))c.vol=0});live();toast("הסרטונים הושתקו")}],["🔊 השמע את קול הסרטונים",()=>{P.clips.forEach(c=>{if(isVid(c))c.vol=1});live();toast("קול הסרטונים חזר")}]])};draw();musicSheet.draw=draw}
@@ -565,6 +587,7 @@ let pickInto=false;
 function pickFiles(into,accept){pickInto=into;const p=$("#pick");p.accept=accept||"image/*,video/*,audio/*";p.value="";p.click()}
 $("#pick").onchange=async e=>{const f=[...e.target.files];if(!f.length)return;await addFiles(f,pickInto);if(pickInto&&!$("#sheet").hidden&&$("#shT").textContent.includes("מוזיקה")&&musicSheet.draw)musicSheet.draw()};
 $("#drop").onclick=()=>pickFiles(false);
+$("#libB").onclick=()=>{const x=$("#libBox");x.hidden=!x.hidden;if(x.hidden)libStop();else libSheet(false)};
 for(const ev of["dragover","dragenter"])addEventListener(ev,e=>{e.preventDefault();$("#drop").classList.add("over")});
 addEventListener("dragleave",()=>$("#drop").classList.remove("over"));
 addEventListener("drop",e=>{e.preventDefault();$("#drop").classList.remove("over");if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files,!$("#edit").hidden)});
