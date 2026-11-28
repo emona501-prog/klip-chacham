@@ -796,7 +796,7 @@ async function pickVideoCfg(w,h,br){if(typeof VideoEncoder==="undefined")return 
   for(const[codec,mx]of[["avc1.640033","avc"],["avc1.4d0033","avc"],["avc1.640028","avc"],["avc1.42002a","avc"],["avc1.42001f","avc"],["vp09.00.40.08","vp9"]])for(const hw of["prefer-hardware","no-preference"]){
     const cfg={codec,width:w,height:h,bitrate:br,framerate:30,hardwareAcceleration:hw,latencyMode:"quality"};if(mx==="avc")cfg.avc={format:"avc"};
     try{const r=await VideoEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx}}catch(e){}}return null}
-async function pickAudioCfg(){if(typeof AudioEncoder==="undefined")return null;for(const sr of[48000,44100])for(const[codec,mx]of[["mp4a.40.2","aac"],["opus","opus"]]){const cfg={codec,sampleRate:sr,numberOfChannels:2,bitrate:160000};try{const r=await AudioEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx,sr}}catch(e){}}return null}
+async function pickAudioCfg(){if(typeof AudioEncoder==="undefined")return null;for(const[codec,mx,sr]of[["mp4a.40.2","aac",48000],["mp4a.40.2","aac",44100]].concat(isApple&&recMime()?[]:[["opus","opus",48000]])){const cfg={codec,sampleRate:sr,numberOfChannels:2,bitrate:160000};try{const r=await AudioEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx,sr}}catch(e){}}return null}
 async function mixAudio(total,note,SR){SR=SR||48000;const vids=P.clips.map((c,i)=>({c,i})).filter(x=>isVid(x.c)&&effV(x.c)>0);if(!P.tracks.length&&!vids.length)return null;
   for(const{c}of vids){const m=media(c);if(m.abuf===undefined){note("קורא את הקול של הסרטונים…");await vAudio(m)}}
   const oc=new OfflineAudioContext(2,Math.ceil(total*SR),SR);scheduleMusic(oc,oc.destination,0,0,total);
@@ -804,16 +804,58 @@ async function mixAudio(total,note,SR){SR=SR||48000;const vids=P.clips.map((c,i)
     const s=L.s[i],d=cdur(c),fi=Math.max(.03,i>0?L.T[i-1]:0),fo=Math.max(.03,L.T[i]||0);const ev=effV(c);g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(ev,s+fi);g.gain.setValueAtTime(ev,Math.max(s+fi,s+d-fo));g.gain.linearRampToValueAtTime(0,s+d);
     src.start(s,c.a,Math.max(.05,c.b-c.a))}
   return await oc.startRendering()}
+/* ---------- קול לקובץ כשאין מקודד AAC (אייפון): מקליטים את הקול ב־MediaRecorder ושולפים ממנו את ה־AAC ---------- */
+const isApple=/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)&&!/Android/.test(navigator.userAgent);
+function recMime(){if(typeof MediaRecorder==="undefined"||!MediaRecorder.isTypeSupported)return"";for(const t of["audio/mp4;codecs=mp4a.40.2","audio/mp4"])try{if(MediaRecorder.isTypeSupported(t))return t}catch(e){}return""}
+async function recAAC(buf,note){const mime=recMime();if(!mime)return null;const a=ac();try{await a.resume()}catch(e){}
+  const dst=a.createMediaStreamDestination(),src=a.createBufferSource();src.buffer=buf;src.connect(dst);
+  const rec=new MediaRecorder(dst.stream,{mimeType:mime,audioBitsPerSecond:160000}),parts=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+  const done=new Promise(r=>rec.onstop=r);const st=new Promise(r=>rec.onstart=r);rec.start(1000);await Promise.race([st,sleep(1000)]);const t0=a.currentTime;src.start();
+  const tot=buf.duration;while(a.currentTime-t0<tot+.3){if(cancelExp){break}note&&note((a.currentTime-t0)/tot);await sleep(250)}
+  try{src.stop()}catch(e){}rec.stop();await done;if(cancelExp)return null;
+  const ab=await new Blob(parts,{type:mime}).arrayBuffer();return parseMp4Audio(new Uint8Array(ab))}
+// קורא MP4 (רגיל או מקוטע) ומוציא דגימות AAC + הגדרות
+function parseMp4Audio(u){const dv=new DataView(u.buffer,u.byteOffset,u.byteLength);const r32=o=>dv.getUint32(o),typ=o=>String.fromCharCode(u[o],u[o+1],u[o+2],u[o+3]);
+  function boxes(s,e){const out=[];let o=s;while(o+8<=e){let sz=r32(o),hd=8;if(sz===1){sz=Number(dv.getBigUint64(o+8));hd=16}else if(sz===0)sz=e-o;if(sz<8||o+sz>e)break;out.push({t:typ(o+4),s:o,d:o+hd,e:o+sz});o+=sz}return out}
+  const find=(s,e,path)=>{let cur=[{d:s,e}];for(const p of path){const nx=[];for(const b of cur)for(const c of boxes(b.d,b.e))if(c.t===p)nx.push(c);cur=nx;if(!cur.length)return[]}return cur};
+  const top=boxes(0,u.length),moov=top.find(b=>b.t==="moov");if(!moov)return null;
+  let trak=null;for(const t of find(moov.d,moov.e,["trak"])){const h=find(t.d,t.e,["mdia","hdlr"])[0];if(h&&typ(h.d+8)==="soun"){trak=t;break}}if(!trak)return null;
+  const tkhd=find(trak.d,trak.e,["tkhd"])[0],tid=tkhd?r32(tkhd.d+(u[tkhd.d]===1?20:12)):1;
+  const mdhd=find(trak.d,trak.e,["mdia","mdhd"])[0],ts=r32(mdhd.d+(u[mdhd.d]===1?20:12));
+  const stbl=find(trak.d,trak.e,["mdia","minf","stbl"])[0],stsd=find(stbl.d,stbl.e,["stsd"])[0];
+  // stsd → mp4a → esds
+  const ent=stsd.d+8;if(typ(ent+4)!=="mp4a")return null;const ch=dv.getUint16(ent+8+16),sr=dv.getUint16(ent+8+24);let asc=null;
+  for(let o=ent+8+28;o+8<stsd.e;){const sz=r32(o);if(typ(o+4)==="esds"){let p=o+12;const end=o+sz;const len=()=>{let n=0,b;do{b=u[p++];n=(n<<7)|(b&127)}while(b&128);return n};
+      while(p<end){const tag=u[p++],l=len();if(tag===3){p+=3;continue}if(tag===4){p+=13;continue}if(tag===5){asc=u.slice(p,p+l);break}p+=l}break}if(sz<8)break;o+=sz}
+  const S=[];// {o,size,dur}
+  const stsz=find(stbl.d,stbl.e,["stsz"])[0];
+  if(stsz&&r32(stsz.d+8)>0){const fix=r32(stsz.d+4),n=r32(stsz.d+8),sizes=[];for(let i=0;i<n;i++)sizes.push(fix||r32(stsz.d+12+i*4));
+    const stco=find(stbl.d,stbl.e,["stco"])[0],co64=find(stbl.d,stbl.e,["co64"])[0],offs=[];if(stco){const k=r32(stco.d+4);for(let i=0;i<k;i++)offs.push(r32(stco.d+8+i*4))}else if(co64){const k=r32(co64.d+4);for(let i=0;i<k;i++)offs.push(Number(dv.getBigUint64(co64.d+8+i*8)))}
+    const stsc=find(stbl.d,stbl.e,["stsc"])[0],sc=[];{const k=r32(stsc.d+4);for(let i=0;i<k;i++)sc.push([r32(stsc.d+8+i*12),r32(stsc.d+12+i*12)])}
+    const stts=find(stbl.d,stbl.e,["stts"])[0],durs=[];{const k=r32(stts.d+4);for(let i=0;i<k;i++){const c=r32(stts.d+8+i*8),d=r32(stts.d+12+i*8);for(let j=0;j<c;j++)durs.push(d)}}
+    let si=0;for(let c=0;c<offs.length&&si<n;c++){let per=sc[0][1];for(const[f,p]of sc)if(c+1>=f)per=p;let o=offs[c];for(let j=0;j<per&&si<n;j++){S.push({o,size:sizes[si],dur:durs[si]||1024});o+=sizes[si];si++}}}
+  else{// מקוטע: moof/traf/trun
+    let defDur=1024,defSize=0;const trex=find(moov.d,moov.e,["mvex","trex"]).find(b=>r32(b.d+4)===tid);if(trex){defDur=r32(trex.d+12)||1024;defSize=r32(trex.d+16)}
+    for(const mf of top.filter(b=>b.t==="moof"))for(const tf of find(mf.d,mf.e,["traf"])){const th=find(tf.d,tf.e,["tfhd"])[0];if(!th||r32(th.d+4)!==tid)continue;const fl=r32(th.d)&0xffffff;let q=th.d+8,base=mf.s;
+      if(fl&1){base=Number(dv.getBigUint64(q));q+=8}if(fl&2)q+=4;let dd=defDur,ds=defSize;if(fl&8){dd=r32(q);q+=4}if(fl&16){ds=r32(q);q+=4}
+      for(const tr of find(tf.d,tf.e,["trun"])){const f2=r32(tr.d)&0xffffff,n=r32(tr.d+4);let q2=tr.d+8,o=base;if(f2&1){o=base+dv.getInt32(q2);q2+=4}if(f2&4)q2+=4;
+        for(let i=0;i<n;i++){let d=dd,s=ds;if(f2&0x100){d=r32(q2);q2+=4}if(f2&0x200){s=r32(q2);q2+=4}if(f2&0x400)q2+=4;if(f2&0x800)q2+=4;S.push({o,size:s,dur:d});o+=s}}}}
+  if(!S.length)return null;
+  if(!asc){const si=[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000].indexOf(sr);asc=new Uint8Array([(2<<3)|(Math.max(0,si)>>1),((Math.max(0,si)&1)<<7)|(ch<<3)])}
+  return{asc,sr:sr||ts,ch:ch||2,ts,S,u}}
+
 let cancelExp=false;
 async function doExport(q){layout();const total=L.total,oa=outAspect(),fps=30;let w,h;if(oa>=1){h=q;w=Math.round(q*oa/2)*2}else{w=q;h=Math.round(q/oa/2)*2}
   const vc=await pickVideoCfg(w,h,q>=1080?8e6:4.5e6);if(!vc){toast("המכשיר הזה לא תומך בייצוא וידאו. נסה לעדכן את האפליקציה או את Chrome",5000);return}
-  if((P.tracks.length&&mG()>0||P.clips.some(c=>isVid(c)&&effV(c)>0))&&!(await pickAudioCfg())&&!confirm("שים לב: הדפדפן הזה לא יודע להכניס קול לקובץ הווידאו, ולכן הקליף ייצא בלי מוזיקה.\n\nבאייפון: צריך לעדכן את ה־iPhone לגרסה החדשה ביותר (iOS 26 ומעלה) ולפתוח בספארי.\nבאנדרואיד: לפתוח בכרום.\n\nלייצא בכל זאת בלי קול?"))return;
+  if((P.tracks.length&&mG()>0||P.clips.some(c=>isVid(c)&&effV(c)>0))&&!(await pickAudioCfg())&&!recMime()&&!confirm("שים לב: הדפדפן הזה לא יודע להכניס קול לקובץ הווידאו, ולכן הקליף ייצא בלי מוזיקה.\n\nבאייפון: צריך לעדכן את ה־iPhone לגרסה החדשה ביותר (iOS 26 ומעלה) ולפתוח בספארי.\nבאנדרואיד: לפתוח בכרום.\n\nלייצא בכל זאת בלי קול?"))return;
   exporting=true;cancelExp=false;let lock=null;try{lock=await navigator.wakeLock.request("screen")}catch(e){}
   busy("יוצר את הקליפ…","מכין את הקול…",[["ביטול",()=>{cancelExp=true}]]);const pw=cv.width,ph=cv.height;let blob=null,err=null;const t1=performance.now();
   try{
-    const acfg=await pickAudioCfg();const mixed=acfg?await mixAudio(total,n=>busyP(0,n),acfg.sr):null;const SR=acfg?acfg.sr:48000;
+    const acfg=await pickAudioCfg();const rm=!acfg&&recMime();const mixed=(acfg||rm)?await mixAudio(total,n=>busyP(0,n),acfg?acfg.sr:48000):null;const SR=acfg?acfg.sr:48000;
+    let ra=null;if(rm&&mixed){ra=await recAAC(mixed,f=>busyP(clamp(f,0,1)*.25,"מכין את הקול לקובץ… (לוקח כאורך הקליף)"));if(cancelExp)throw new Error("cancel");if(!ra&&!cancelExp)toast("לא הצלחתי להכין את הקול לקובץ, הקליף ייצא בלי קול",5000)}
     const target=new Mp4Muxer.ArrayBufferTarget();
-    const mux=new Mp4Muxer.Muxer({target,video:{codec:vc.mx,width:w,height:h,frameRate:fps},audio:acfg&&mixed?{codec:acfg.mx,numberOfChannels:2,sampleRate:SR}:undefined,fastStart:"in-memory",firstTimestampBehavior:"offset"});
+    const mux=new Mp4Muxer.Muxer({target,video:{codec:vc.mx,width:w,height:h,frameRate:fps},audio:acfg&&mixed?{codec:acfg.mx,numberOfChannels:2,sampleRate:SR}:ra?{codec:"aac",numberOfChannels:ra.ch,sampleRate:ra.sr}:undefined,fastStart:"in-memory",firstTimestampBehavior:"offset"});
+    if(ra){let t=0;ra.S.forEach((x,i)=>{const d=x.dur/ra.ts*1e6;if(t>total*1e6)return;mux.addAudioChunkRaw(ra.u.subarray(x.o,x.o+x.size),"key",Math.round(t),Math.round(d),i?undefined:{decoderConfig:{codec:"mp4a.40.2",sampleRate:ra.sr,numberOfChannels:ra.ch,description:ra.asc}});t+=d})}
     if(acfg&&mixed){let ae=null;const enc=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:e=>ae=e});enc.configure(acfg.cfg);
       const N=mixed.length,ch0=mixed.getChannelData(0),ch1=mixed.numberOfChannels>1?mixed.getChannelData(1):ch0,CH=9600;
       for(let o=0;o<N;o+=CH){const n=Math.min(CH,N-o),data=new Float32Array(n*2);data.set(ch0.subarray(o,o+n),0);data.set(ch1.subarray(o,o+n),n);
