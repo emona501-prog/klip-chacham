@@ -1,0 +1,590 @@
+"use strict";
+/* ===== קליפ חכם · חי אפליקציות ===== */
+const $=s=>document.querySelector(s);
+const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=Math.floor(t%60);return m+":"+String(s).padStart(2,"0")};
+function toast(m,ms){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),ms||2600)}
+
+const RATIOS={"9:16":9/16,"16:9":16/9,"1:1":1,"4:5":4/5};
+const RATIO_N={"auto":"אוטומטי","9:16":"לאורך 9:16","16:9":"לרוחב 16:9","1:1":"ריבוע 1:1","4:5":"4:5"};
+const STYLES={
+  calm:{n:"🌿 רגוע",img:4.6,T:.9,vmax:15,set:["fade","blur","memory","glow","leak","ink","drop","white","circle","fade","cover","flood"]},
+  happy:{n:"🎉 שמח",img:3.3,T:.6,vmax:12,set:["fade","pushL","pushR","pushU","zoomIn","circle","wipe","cover","cube","blinds","blur","door","heart","star","clock","windmill","pane","page","roll","glow","leak","memory","rotY","fastL","fastR"]},
+  energy:{n:"⚡ אנרגטי",img:2.2,T:.35,vmax:8,set:["zoomIn","zoomOut","flash","glitch","spin","spinL","radial","swirlR","swirlL","scanR","scanL","fastL","fastR","fastU","fastD","diagDR","diagUL","cube","pixels","rotX"]}
+};
+const TR=[["none","חיתוך חד","✂️",-1,"בסיסי"],["fade","דעיכה","🌫️",0,"בסיסי"],["black","דרך שחור","⚫",1,"בסיסי"],["white","דרך לבן","⚪",19,"בסיסי"],["blur","טשטוש","💧",15,"בסיסי"],["memory","זיכרון","💭",20,"בסיסי"],
+["pushL","דחיפה שמאלה","⬅️",3,"החלקה"],["pushR","דחיפה ימינה","➡️",4,"החלקה"],["pushU","דחיפה למעלה","⬆️",5,"החלקה"],["pushD","דחיפה למטה","⬇️",6,"החלקה"],["cover","כיסוי","📄",16,"החלקה"],["door","דלת לצדדים","🚪",17,"החלקה"],["openV","דלת למעלה-למטה","↕️",23,"החלקה"],["roll","גלגול סרט","🎞️",35,"החלקה"],["page","דפדוף דף","📖",26,"החלקה"],
+["circle","עיגול נפתח","⭕",10,"צורות"],["circle2","עיגול נסגר","🔘",29,"צורות"],["heart","לב","❤️",30,"צורות"],["star","כוכב","⭐",34,"צורות"],["clock","שעון","🕐",31,"צורות"],["windmill","טחנת רוח","🌬️",21,"צורות"],["pane","חלונות","🪟",22,"צורות"],["blinds","תריסים","📶",11,"צורות"],["wipe","ניגוב","🧹",12,"צורות"],["pixels","פיקסלים","🧩",13,"צורות"],["ink","דיו","🖋️",24,"צורות"],["drop","טיפת מים","💦",25,"צורות"],["blink","מצמוץ","👁️",27,"צורות"],
+["cube","קוביה","🧊",18,"תלת־ממד"],["rotX","היפוך אנכי","🔃",32,"תלת־ממד"],["rotY","היפוך אופקי","🔄",33,"תלת־ממד"],
+["zoomIn","זום פנימה","🔍",7,"אנרגטי"],["zoomOut","זום החוצה","🔭",8,"אנרגטי"],["spin","סחרור ימינה","🌀",9,"אנרגטי"],["spinL","סחרור שמאלה","🌪️",52,"אנרגטי"],["radial","פיצוץ מהמרכז","💥",36,"אנרגטי"],["swirlR","מערבולת ימינה","🍥",37,"אנרגטי"],["swirlL","מערבולת שמאלה","🌊",38,"אנרגטי"],["glitch","גליץ'","📺",14,"אנרגטי"],["scanR","סריקה ימינה","📡",39,"אנרגטי"],["scanL","סריקה שמאלה","🛰️",40,"אנרגטי"],["flash","הבזק","⚡",2,"אנרגטי"],
+["fastL","מהיר שמאלה","⏪",41,"ספורט"],["fastR","מהיר ימינה","⏩",42,"ספורט"],["fastU","מהיר למעלה","⏫",43,"ספורט"],["fastD","מהיר למטה","⏬",44,"ספורט"],["diagDR","אלכסון ימינה-מטה","↘️",45,"ספורט"],["diagDL","אלכסון שמאלה-מטה","↙️",46,"ספורט"],["diagUR","אלכסון ימינה-מעלה","↗️",47,"ספורט"],["diagUL","אלכסון שמאלה-מעלה","↖️",48,"ספורט"],
+["glow","זוהר","🌟",49,"אור"],["leak","דליפת אור","🌅",50,"אור"],["flood","שטף אור","🔦",28,"אור"]];
+const FX=[["none","בלי אפקט",0,"בסיסי"],
+["heart","פעימת לב",1,"קצב"],["sway","נדנוד",2,"קצב"],["soul","נשמה",3,"קצב"],["ghost","רוחות",4,"קצב"],["rgb","פיצול צבע",5,"קצב"],["dazzle","הבזקים",6,"קצב"],["shake","רעידה",28,"קצב"],
+["irisIn","פתיחה בעיגול",31,"בסיסי"],["irisOut","הסוף (עיגול נסגר)",7,"בסיסי"],["fadeIn","כניסה משחור",11,"בסיסי"],["fadeOut","יציאה לשחור",12,"בסיסי"],["whiteIn","כניסה מלבן",9,"בסיסי"],["whiteOut","יציאה ללבן",10,"בסיסי"],["open","וילון נפתח",13,"בסיסי"],["close","וילון נסגר",14,"בסיסי"],["fisheye","עין הדג",8,"בסיסי"],["mirrorH","מראה לצדדים",32,"בסיסי"],["mirrorV","מראה למעלה-למטה",33,"בסיסי"],
+["paper","מסגרת נייר קרוע",15,"סרט"],["oldfilm","סרט ישן",16,"סרט"],["vhs","וידאו ישן",17,"סרט"],["leak","דליפת אור",29,"סרט"],
+["sparkle","נצנוצים",18,"אווירה"],["bokeh","בועות אור",19,"אווירה"],["confetti","קונפטי",20,"אווירה"],["snow","שלג",21,"אווירה"],["fireworks","זיקוקים",22,"אווירה"],["disco","דיסקו",23,"אווירה"],["scan","פס אור מבריק",24,"אווירה"],["hearts","לבבות",25,"אווירה"],
+["zoomIn","זום איטי פנימה",26,"תנועה"],["zoomOut","זום איטי החוצה",27,"תנועה"]];
+const FXK=Object.fromEntries(FX.map(t=>[t[0],t[2]]));
+const TRK=Object.fromEntries(TR.map(t=>[t[0],t[3]]));
+const FILT={none:["מקורי",{}],bright:["בהיר",{br:.07,co:.06,sa:.1}],warm:["חם",{wa:.5,sa:.08,br:.02}],cool:["קריר",{wa:-.5,co:.05}],story:["סיפור",{fa:.35,wa:.25,sa:-.15}],vintage:["וינטג'",{ta:.45,tint:[1.08,.95,.75],fa:.2,vi:.35}],bw:["שחור לבן",{sa:-1,co:.12}],drama:["דרמטי",{co:.3,sa:-.2,vi:.5,br:-.03}],gold:["זהוב",{wa:.8,co:.1,sa:.2,vi:.2}],dream:["חלומי",{fa:.25,br:.08,sa:.15}]};
+const MOT={none:"בלי תנועה",in:"זום פנימה",out:"זום החוצה",left:"תזוזה שמאלה",right:"תזוזה ימינה",up:"תזוזה למעלה",down:"תזוזה למטה"};
+const ADJ=[["br","בהירות"],["co","ניגודיות"],["sa","רוויה"],["wa","חמימות"],["vi","הצללת פינות"],["fa","דהייה"]];
+
+const M=new Map();              // קבצי המדיה
+let P=newProject();             // הפרויקט
+function newProject(){return{v:1,ratio:"auto",style:"happy",clips:[],tracks:[],opts:{xf:2.5,mvol:1}}}
+let sel=-1,playing=false,pos=0,t0=0,exporting=false;
+let L={s:[],T:[],total:0};
+
+/* ---------- שמירה בטלפון (IndexedDB) ---------- */
+let dbp=null;
+function db(){return dbp||(dbp=new Promise((ok,no)=>{const r=indexedDB.open("klip-chacham",1);r.onupgradeneeded=()=>{r.result.createObjectStore("files");r.result.createObjectStore("kv")};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
+async function idb(store,mode,fn){try{const d=await db();return await new Promise((ok,no)=>{const tx=d.transaction(store,mode);const q=fn(tx.objectStore(store));tx.oncomplete=()=>ok(q&&q.result);tx.onerror=tx.onabort=()=>no(tx.error)})}catch(e){console.warn("idb",e);return null}}
+let saveH=0;
+function saveSoon(){clearTimeout(saveH);saveH=setTimeout(()=>idb("kv","readwrite",s=>s.put(JSON.stringify(P),"proj")),700)}
+
+/* ---------- קליטת קבצים ---------- */
+function kindOf(f){const t=f.type||"",n=(f.name||"").toLowerCase();
+  if(t.startsWith("image/")||/\.(jpe?g|png|webp|gif|bmp|avif)$/.test(n))return"image";
+  if(t.startsWith("video/")||/\.(mp4|mov|webm|mkv|3gp|m4v)$/.test(n))return"video";
+  if(t.startsWith("audio/")||/\.(mp3|m4a|wav|ogg|aac|flac|opus)$/.test(n))return"audio";return null}
+const once=(e,ev,ms)=>new Promise((ok,no)=>{const f=()=>{clearTimeout(h);e.removeEventListener(ev,f);e.removeEventListener("error",g);ok()},g=()=>{clearTimeout(h);e.removeEventListener(ev,f);e.removeEventListener("error",g);no(new Error("media"))};e.addEventListener(ev,f);e.addEventListener("error",g);const h=setTimeout(f,ms||8000)});
+function thumbOf(src,w,h){const s=96/Math.min(w,h),c=el("canvas");c.width=Math.max(2,Math.round(w*s));c.height=Math.max(2,Math.round(h*s));c.getContext("2d").drawImage(src,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.7)}
+async function importFile(file,id,persist){
+  const kind=kindOf(file);if(!kind)throw new Error("סוג קובץ לא נתמך");
+  const m={id:id||uid(),kind,name:file.name||kind,file,url:URL.createObjectURL(file),date:file.lastModified||Date.now()};
+  if(kind==="image"){const b=await createImageBitmap(file,{imageOrientation:"from-image"});m.w=b.width;m.h=b.height;m.thumb=thumbOf(b,b.width,b.height);b.close()}
+  else if(kind==="video"){const v=el("video");v.muted=true;v.playsInline=true;v.preload="auto";v.src=m.url;await once(v,"loadedmetadata");
+    if(!v.videoWidth)throw new Error("לא הצלחתי לפתוח את הסרטון");m.w=v.videoWidth;m.h=v.videoHeight;m.dur=isFinite(v.duration)?v.duration:0;
+    try{v.currentTime=Math.min(.4,m.dur/2);await once(v,"seeked",4000);m.thumb=thumbOf(v,m.w,m.h)}catch(e){m.thumb=""}
+    v.removeAttribute("src");v.load();if(m.dur<.3)throw new Error("הסרטון קצר מדי")}
+  else{const ab=await file.arrayBuffer();const oc=new OfflineAudioContext(2,1,48000);m.buf=await oc.decodeAudioData(ab);m.dur=m.buf.duration;const bt=detectBeats(m.buf);m.beats=bt.beats;m.bpm=bt.bpm}
+  M.set(m.id,m);
+  if(persist)await idb("files","readwrite",s=>s.put({blob:file,name:m.name,type:file.type,date:m.date},m.id));
+  return m}
+async function addFiles(files,intoEditor){
+  files=[...files].filter(kindOf);if(!files.length){toast("לא נמצאו תמונות, סרטונים או שירים");return[]}
+  busy("מכין את הקבצים…","");const out=[];let bad=0;
+  for(let i=0;i<files.length;i++){busyP(i/files.length,(i+1)+" מתוך "+files.length);
+    try{out.push(await importFile(files[i],null,true))}catch(e){bad++;console.warn(e)}}
+  busyOff();if(bad)toast(bad+" קבצים לא נפתחו ודילגתי עליהם");
+  if(intoEditor&&out.length){pushUndo();const st=STYLES[P.style];
+    for(const m of out){if(m.kind==="audio")P.tracks.push({m:m.id,a:0,b:m.dur,vol:1});else P.clips.splice(sel>=0?++sel:P.clips.length,0,mkClip(m,st,P.clips.length))}
+    changed(true)}
+  renderStart();return out}
+
+/* ---------- זיהוי קצב ---------- */
+function detectBeats(buf){
+  try{const sr=buf.sampleRate,hop=512,n=Math.min(Math.floor(buf.length/hop),Math.floor(150*sr/hop));if(n<200)return{bpm:0,beats:[]};
+    const a=buf.getChannelData(0),b=buf.numberOfChannels>1?buf.getChannelData(1):a,env=new Float32Array(n),on=new Float32Array(n);
+    for(let i=0;i<n;i++){let s=0;const o=i*hop;for(let j=0;j<hop;j+=2){const x=(a[o+j]+b[o+j])*.5;s+=x*x}env[i]=Math.log(1+2000*s/hop)}
+    for(let i=1;i<n;i++)on[i]=Math.max(0,env[i]-env[i-1]);
+    const fps=sr/hop,l0=Math.floor(fps*60/180),l1=Math.ceil(fps*60/70);let best=0,bl=l0;const sc=[];
+    for(let lag=l0;lag<=l1;lag++){let s=0;for(let i=0;i+lag<n;i++)s+=on[i]*on[i+lag];const bpm=60*fps/lag,w=Math.exp(-.5*Math.pow(Math.log2(bpm/120)/.8,2));s*=w;sc[lag]=s;if(s>best){best=s;bl=lag}}
+    let per=bl;if(bl>l0&&bl<l1){const y0=sc[bl-1],y1=sc[bl],y2=sc[bl+1],d=y0-2*y1+y2;if(d)per=bl+.5*(y0-y2)/d}
+    let bp=0,bs=-1;for(let ph=0;ph<per;ph++){let s=0;for(let t=ph;t<n;t+=per)s+=on[Math.round(t)]||0;if(s>bs){bs=s;bp=ph}}
+    const beats=[],tot=buf.length/hop;for(let t=bp;t<tot;t+=per)beats.push(t*hop/sr);
+    return{bpm:Math.round(60*fps/per),beats}}catch(e){return{bpm:0,beats:[]}}}
+
+/* ---------- ציר הזמן ---------- */
+const media=c=>M.get(c.m);
+const isVid=c=>{const m=media(c);return m&&m.kind==="video"};
+const cdur=c=>isVid(c)?Math.max(.2,(c.b-c.a)/c.speed):c.dur;
+function layout(){const n=P.clips.length,s=[],T=[];let t=0;
+  for(let i=0;i<n;i++){s[i]=t;const c=P.clips[i];let d=0;
+    if(i<n-1&&c.tr&&c.tr.t!=="none")d=Math.max(0,Math.min(c.tr.d,.45*cdur(c),.45*cdur(P.clips[i+1])));
+    T[i]=d;t+=cdur(c)-d}
+  L={s,T,total:n?t:0};return L}
+function frameAt(t){const n=P.clips.length;if(!n)return null;t=clamp(t,0,Math.max(0,L.total-1e-4));
+  let i=0;for(let k=n-1;k>=0;k--)if(L.s[k]<=t){i=k;break}
+  if(i>0&&L.T[i-1]>0&&t<L.s[i]+L.T[i-1])return{a:i-1,b:i,p:(t-L.s[i])/L.T[i-1],t};
+  return{a:i,b:-1,p:0,t}}
+function outAspect(){return RATIOS[P.ratio]||9/16}
+function autoRatio(){let p=0,l=0;for(const m of M.values()){if(m.kind==="audio")continue;const w=m.kind==="video"?2:1;if(m.w>m.h*1.1)l+=w;else p+=w}return l>p?"16:9":"9:16"}
+function effAspect(c){const m=media(c);let a=m.w/m.h;return c.rot%2?1/a:a}
+function autoFit(c){const r=effAspect(c)/outAspect();c.fit=(r>.78&&r<1.28)?"fill":"fit"}
+function mkClip(m,st,i){const c={id:uid(),m:m.id,dur:st.img,a:0,b:m.kind==="video"?Math.min(m.dur,st.vmax):0,speed:1,fit:"fit",fa:true,bg:"blur",col:"#000000",scale:1,rot:0,flip:false,motion:"none",adj:{},filt:"none",fx:"none",vol:P.tracks.length?0:1,tr:{t:"fade",d:st.T}};
+  autoFit(c);if(m.kind==="image")c.motion=pickMotion(c,i);c.tr.t=st.set[Math.floor(Math.random()*st.set.length)];return c}
+function pickMotion(c,i){const a=c.fit==="fill"?["in","out","left","right","in","out"]:["in","out"];return a[(i+Math.floor(Math.random()*2))%a.length]}
+
+/* ---------- המוח: בניית קליפ אוטומטית ---------- */
+function autoBuild(keepOrder){
+  const st=STYLES[P.style]||STYLES.happy;
+  if(!RATIOS[P.ratio])P.ratio=autoRatio();
+  if(!keepOrder){const au=[...M.values()].filter(m=>m.kind==="audio");P.tracks=au.map(m=>({m:m.id,a:0,b:m.dur,vol:1}));
+    const vis=[...M.values()].filter(m=>m.kind!=="audio").sort((x,y)=>(x.date-y.date)||x.name.localeCompare(y.name,undefined,{numeric:true}));
+    P.clips=vis.map((m,i)=>mkClip(m,st,i))}
+  else P.clips.forEach((c,i)=>{const m=media(c);c.dur=st.img;if(m.kind==="video"){c.a=0;c.speed=1;c.b=Math.min(m.dur,st.vmax)}else c.motion=pickMotion(c,i);if(c.fa)autoFit(c)});
+  let last="";P.clips.forEach((c,i)=>{let t;do{t=st.set[Math.floor(Math.random()*st.set.length)]}while(t===last&&st.set.length>2);last=t;c.tr={t,d:st.T};c.vol=isVid(c)?(P.tracks.length?0:1):1});
+  fitToMusic(st)}
+function musicLen(){const X=xf();let s=0;P.tracks.forEach(t=>s+=t.b-t.a);return Math.max(0,s-X*Math.max(0,P.tracks.length-1))}
+function xf(){let mn=1e9;P.tracks.forEach(t=>mn=Math.min(mn,t.b-t.a));return P.tracks.length>1?Math.max(0,Math.min(P.opts.xf,mn/3)):0}
+function fitToMusic(st){st=st||STYLES[P.style]||STYLES.happy;layout();
+  const ML=musicLen();const imgs=P.clips.filter(c=>!isVid(c));
+  if(ML>0&&imgs.length){let it=0;imgs.forEach(c=>it+=c.dur);const need=(ML-(L.total-it))/it;const f=clamp(need,1,1.6);if(f>1.01)imgs.forEach(c=>c.dur*=f)}
+  layout();
+  // חיתוכים על הביט
+  const beats=beatGrid(L.total+20);if(beats.length<4)return;
+  let S=0;for(let i=0;i<P.clips.length-1;i++){const c=P.clips[i];let T=L.T[i];const mid=S+cdur(c)-T/2;
+    let b=nearest(beats,mid),d=b-mid;if(Math.abs(d)<=.7){
+      if(!isVid(c)){if(c.dur+d>=1.2)c.dur+=d}
+      else{const nb=c.b+d*c.speed;if(nb<=media(c).dur&&nb-c.a>=1.5*c.speed)c.b=nb}}
+    layout();S=L.s[i+1]}
+  layout()}
+function nearest(arr,x){let lo=0,hi=arr.length-1;while(hi-lo>1){const md=(lo+hi)>>1;if(arr[md]<x)lo=md;else hi=md}return Math.abs(arr[lo]-x)<Math.abs(arr[hi]-x)?arr[lo]:arr[hi]}
+function musicSegs(total){const segs=[],n=P.tracks.length;if(!n||total<=0)return segs;const X=xf();let at=0,i=0;
+  while(at<total&&i<400){const tr=P.tracks[i%n],m=M.get(tr.m),len=tr.b-tr.a;if(!m||len<.5){i++;if(i>n*2&&!segs.length)break;continue}
+    segs.push({m,at,off:tr.a,dur:len,fi:segs.length?X:.05,fo:X,vol:tr.vol});at+=len-X;i++}
+  for(const s of segs)if(s.at+s.dur>total){s.dur=total-s.at;s.fo=Math.min(2.5,s.dur/2)}
+  if(segs.length){const z=segs[segs.length-1];if(z.fo<.5)z.fo=Math.min(2.5,z.dur/2)}
+  return segs.filter(s=>s.dur>.05)}
+function beatGrid(total){const out=[];for(const s of musicSegs(total)){const bb=s.m.beats||[];for(const b of bb){if(b<s.off)continue;if(b>s.off+s.dur)break;out.push(s.at+b-s.off)}}return out.sort((a,b)=>a-b)}
+
+/* ---------- WebGL ---------- */
+const cv=$("#cv");let gl,PR={},TA,TB,TC,S1,S2,quad,vtex=[],curT=0;
+const VS="attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}";
+const FS_CLIP=`#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v;uniform sampler2D uS,uBl;uniform float uOA,uZoom,uPx;uniform vec2 uFg,uPan;uniform mat2 uM;uniform int uBg;uniform vec3 uCol,uTint;
+uniform float uBr,uCo,uSa,uWa,uVi,uFa,uTa;
+vec3 adj(vec3 c){c+=uBr;c=(c-.5)*(1.+uCo)+.5;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.+uSa);c.r+=uWa*.1;c.b-=uWa*.1;c=mix(c,vec3(l)*uTint,uTa);c=mix(c,(c-.5)*.62+.56,uFa);return clamp(c,0.,1.);}
+void main(){vec2 p=(v-.5)*vec2(uOA,1.);vec2 q=(p-uPan)/uZoom;vec2 s=q/(2.*uFg);vec2 d=(abs(s)-.5)*2.*uFg*uZoom;float od=max(d.x,d.y);
+vec3 fg=adj(texture2D(uS,uM*s+.5).rgb);vec3 bg=uCol;
+if(uBg==1){vec2 b=(v-.5)/1.1+.5;bg=texture2D(uBl,vec2(b.x,1.-b.y)).rgb*.7;}
+else if(uBg==3){vec2 m=1.-abs(mod(s+.5,2.)-1.);bg=adj(texture2D(uS,uM*(m-.5)+.5).rgb)*.62;}
+if(uBg!=0)bg*=1.-exp(-max(od,0.)*42.)*.5;
+float a=1.-smoothstep(-uPx,uPx,od);vec3 c=mix(bg,fg,a);
+float r=length(v-.5)*1.41;c*=1.-uVi*r*r*.85;gl_FragColor=vec4(c,1.);}`;
+const FS_COVER="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;uniform sampler2D uS;uniform mat2 uM;uniform vec2 uSc;void main(){gl_FragColor=texture2D(uS,uM*((v-.5)*uSc)+.5);}";
+const FS_BLUR="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;uniform sampler2D uS;uniform vec2 uD;void main(){vec2 u=vec2(v.x,1.-v.y);vec4 c=texture2D(uS,u)*.227;c+=(texture2D(uS,u+uD*1.385)+texture2D(uS,u-uD*1.385))*.3162;c+=(texture2D(uS,u+uD*3.231)+texture2D(uS,u-uD*3.231))*.0703;gl_FragColor=c;}";
+const FS_TR=`#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v;uniform sampler2D uA,uB;uniform float uP,uOA;uniform int uT;
+vec2 mr(vec2 u){return 1.-abs(mod(u,2.)-1.);}
+vec4 TA(vec2 u){return texture2D(uA,vec2(u.x,1.-u.y));}
+vec4 TB(vec2 u){return texture2D(uB,vec2(u.x,1.-u.y));}
+vec4 S(float w,vec2 u){return w<.5?TA(u):TB(u);}
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+vec4 zoomS(float w,vec2 u,float sc,float bl){vec4 c=vec4(0.);for(int i=0;i<8;i++){float f=float(i)/7.;c+=S(w,mr(.5+(u-.5)/(sc*(1.+bl*f))));}return c/8.;}
+vec4 rotS(float w,vec2 u,float a,float bl,float sc){vec4 c=vec4(0.);for(int i=0;i<6;i++){float aa=a+bl*(float(i)/5.-.5);vec2 d=(u-.5)*vec2(uOA,1.);d=vec2(d.x*cos(aa)-d.y*sin(aa),d.x*sin(aa)+d.y*cos(aa))/sc;c+=S(w,mr(d/vec2(uOA,1.)+.5));}return c/6.;}
+void main(){float p=clamp(uP,0.,1.);float e=p*p*(3.-2.*p);float bell=sin(p*3.14159);vec4 c;
+if(uT==0)c=mix(TA(v),TB(v),p);
+else if(uT==1)c=p<.5?TA(v)*(1.-2.*p):TB(v)*(2.*p-1.);
+else if(uT==2){c=mix(TA(v),TB(v),smoothstep(.4,.6,p));c+=pow(bell,3.)*.9;}
+else if(uT<=6){vec2 d=uT==3?vec2(1.,0.):(uT==4?vec2(-1.,0.):(uT==5?vec2(0.,1.):vec2(0.,-1.)));vec2 ua=v+d*e,ub=v+d*(e-1.);c=(ua.x>=0.&&ua.x<=1.&&ua.y>=0.&&ua.y<=1.)?TA(ua):TB(ub);}
+else if(uT==7){if(p<.5){float k=p*2.;c=zoomS(0.,v,1.+k*k*1.4,k*.35);}else{float k=(1.-p)*2.;c=zoomS(1.,v,1.-k*k*.45,k*.35);}}
+else if(uT==8){if(p<.5){float k=p*2.;c=zoomS(0.,v,1.-k*k*.45,k*.35);}else{float k=(1.-p)*2.;c=zoomS(1.,v,1.+k*k*1.4,k*.35);}}
+else if(uT==9){float a=(p<.5?e:e-1.)*3.14159;c=rotS(p<.5?0.:1.,v,a,bell*.5,1.+bell*.35);}
+else if(uT==10){float r=length((v-.5)*vec2(uOA,1.));float R=e*length(vec2(uOA,1.))*.54;c=mix(TA(v),TB(v),1.-smoothstep(R-.03,R,r));}
+else if(uT==11){float f=fract(v.y*7.);c=mix(TA(v),TB(v),1.-smoothstep(e*1.15-.15,e*1.15,f));}
+else if(uT==12){float x=v.x*.85+v.y*.15;c=mix(TA(v),TB(v),1.-smoothstep(e*1.2-.2,e*1.2,x));}
+else if(uT==13){float n=hash(floor(v*vec2(36.*uOA,36.)));c=mix(TA(v),TB(v),1.-smoothstep(e*1.2-.2,e*1.2,n));}
+else if(uT==14){float row=floor(v.y*18.);float off=(hash(vec2(row,floor(p*14.)))-.5)*.22*bell;vec2 u=mr(v+vec2(off,0.));float w=p<.5?0.:1.;float sh=.025*bell;c=vec4(S(w,mr(u+vec2(sh,0.))).r,S(w,u).g,S(w,mr(u-vec2(sh,0.))).b,1.);}
+else if(uT==15){vec4 a=vec4(0.),b=vec4(0.);float r=bell*.04;for(int i=0;i<12;i++){float an=float(i)*.5236;float rr=r*(.4+.6*fract(float(i)*.618));vec2 o=vec2(cos(an)/uOA,sin(an))*rr;a+=TA(mr(v+o));b+=TB(mr(v+o));}c=mix(a,b,p)/12.;}
+else if(uT==16){float x0=1.-e;if(v.x>=x0)c=TB(vec2(v.x-x0,v.y));else{c=TA(v)*(1.-.45*e);c*=1.-exp(-(x0-v.x)*30.)*.5;}}
+else if(uT==17){vec2 ua=v+vec2(v.x<.5?e*.5:-e*.5,0.);bool vis=v.x<.5?ua.x<.5:ua.x>=.5;c=vis?TA(ua):TB(mr(.5+(v-.5)/(.85+.15*e)))*(.55+.45*e);}
+else{float x0=1.-e;if(v.x<x0){float ux=v.x/max(x0,.0001);float y=.5+(v.y-.5)*(1.+e*.35*(1.-ux));c=(y<0.||y>1.)?vec4(0.):TA(vec2(ux,y))*(1.-e*.5);}else{float ux=(v.x-x0)/max(e,.0001);float y=.5+(v.y-.5)*(1.+(1.-e)*.35*ux);c=(y<0.||y>1.)?vec4(0.):TB(vec2(ux,y))*(.5+.5*e);}}
+gl_FragColor=vec4(c.rgb,1.);}`;
+const GL_COMMON=`
+vec2 mr(vec2 u){return 1.-abs(mod(u,2.)-1.);}
+float sq(float x){return x*x;}
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+vec3 pal(float h){return .5+.5*cos(6.2832*(h+vec3(0.,.33,.67)));}
+float heartS(vec2 q){q.y=-q.y+.3;q*=1.25;float a=q.x*q.x+q.y*q.y-1.;return a*a*a-q.x*q.x*q.y*q.y*q.y;}
+`;
+const FS_TR2=`#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v;uniform sampler2D uA,uB;uniform float uP,uOA;uniform int uT;`+GL_COMMON+`
+vec4 TA(vec2 u){return texture2D(uA,vec2(u.x,1.-u.y));}
+vec4 TB(vec2 u){return texture2D(uB,vec2(u.x,1.-u.y));}
+vec4 S(float w,vec2 u){return w<.5?TA(u):TB(u);}
+bool in01(vec2 u){return u.x>=0.&&u.x<=1.&&u.y>=0.&&u.y<=1.;}
+vec4 zoomS(float w,vec2 u,float sc,float bl){vec4 c=vec4(0.);for(int i=0;i<8;i++){float f=float(i)/7.;c+=S(w,mr(.5+(u-.5)/(sc*(1.+bl*f))));}return c/8.;}
+vec4 rotS(float w,vec2 u,float a,float bl,float sc){vec4 c=vec4(0.);for(int i=0;i<6;i++){float aa=a+bl*(float(i)/5.-.5);vec2 d=(u-.5)*vec2(uOA,1.);d=vec2(d.x*cos(aa)-d.y*sin(aa),d.x*sin(aa)+d.y*cos(aa))/sc;c+=S(w,mr(d/vec2(uOA,1.)+.5));}return c/6.;}
+vec2 twirl(vec2 u,float k){vec2 d=(u-.5)*vec2(uOA,1.);float r=length(d);float a=k*max(0.,1.-r/.9);a*=a*sign(k);d=vec2(d.x*cos(a)-d.y*sin(a),d.x*sin(a)+d.y*cos(a));return mr(d/vec2(uOA,1.)+.5);}
+void main(){float p=clamp(uP,0.,1.);float e=p*p*(3.-2.*p);float bell=sin(p*3.14159);vec4 c;vec2 pc=(v-.5)*vec2(uOA,1.);float r=length(pc);float dg=length(vec2(uOA,1.))*.5;
+if(uT==19){c=p<.5?mix(TA(v),vec4(1.),p*2.):mix(vec4(1.),TB(v),p*2.-1.);}
+else if(uT==20){c=mix(zoomS(0.,v,1.+e*.6,e*.5),zoomS(1.,v,1.+(1.-e)*.6,(1.-e)*.5),e);c+=bell*.12;}
+else if(uT==21){float f=fract((atan(pc.y,pc.x)/6.2832+.5)*4.);c=mix(TA(v),TB(v),1.-smoothstep(e*1.06-.06,e*1.06,f));}
+else if(uT==22){vec2 f=fract(v*vec2(3.,3.))-.5;float d=max(abs(f.x),abs(f.y))*2.;c=mix(TA(v),TB(v),1.-smoothstep(e*1.1-.1,e*1.1,d));}
+else if(uT==23){vec2 ua=v+vec2(0.,v.y<.5?e*.5:-e*.5);bool vis=v.y<.5?ua.y<.5:ua.y>=.5;c=vis?TA(ua):TB(mr(.5+(v-.5)/(.85+.15*e)))*(.55+.45*e);}
+else if(uT==24){float th=vn(v*vec2(4.*uOA,4.))*.55+vn(v*vec2(11.*uOA,11.))*.25+r/dg*.3;float m=1.-smoothstep(e*1.3-.1,e*1.3,th);c=mix(TA(v),TB(v),m);c.rgb*=1.-m*(1.-m)*1.7;}
+else if(uT==25){vec2 dir=r>0.?pc/r:vec2(0.);float w=sin(r*30.-p*20.)*bell*.012*smoothstep(0.,.25,p*2.5-r+.2);vec2 u=mr(v+dir*w/vec2(uOA,1.));c=mix(TA(u),TB(u),e);}
+else if(uT==26){float x0=1.25-e*1.75+(1.-v.y)*.22;float ed=v.x-x0;if(ed<0.)c=TA(v);else if(ed<.13){float k=ed/.13;c=TA(vec2(x0-ed*.9,v.y));c.rgb=mix(c.rgb,vec3(1.),.45+.3*k)*(1.-.35*k);}else{c=TB(v);c.rgb*=1.-.45*exp(-(ed-.13)*14.);}}
+else if(uT==27){float k=1.-abs(2.*p-1.);float w=p<.5?0.:1.;vec4 a=vec4(0.);float bl=k*.03;for(int i=0;i<10;i++){float an=float(i)*.6283;a+=S(w,mr(v+vec2(cos(an)/uOA,sin(an))*bl*(.4+.6*fract(float(i)*.618))));}c=a/10.;float lid=.52*(1.-k*k)*sqrt(max(0.,1.-sq((v.x-.5)*1.2)))+.02*(1.-k);c.rgb*=1.-smoothstep(lid-.04,lid,abs(v.y-.5));}
+else if(uT==28){c=mix(TA(v),TB(v),smoothstep(.35,.65,p));c.rgb+=bell*bell*vec3(1.,.92,.72)*(.95-length(v-vec2(.5,.15))*.8);}
+else if(uT==29){float R=(1.-e)*dg*1.08;c=mix(TA(v),TB(v),smoothstep(R-.03,R,r));}
+else if(uT==30){float sc=e*e*2.6+.0001;float h=heartS(pc/sc);c=mix(TA(v),TB(v),1.-smoothstep(-.05,.05,h));}
+else if(uT==31){float a=fract(atan(pc.x,-pc.y)/6.2832);c=mix(TA(v),TB(v),1.-smoothstep(e*1.03-.012,e*1.03,a));}
+else if(uT==32||uT==33){float sc=max(abs(cos(p*3.14159)),.001);float w=p<.5?0.:1.;vec2 u=v;if(uT==32){u.y=.5+(v.y-.5)/sc;u.x=.5+(v.x-.5)*(1.+(v.y-.5)*(1.-sc)*.5*(p<.5?1.:-1.));}else{u.x=.5+(v.x-.5)/sc;u.y=.5+(v.y-.5)*(1.+(v.x-.5)*(1.-sc)*.5*(p<.5?1.:-1.));}c=in01(u)?S(w,u)*(.45+.55*sc):vec4(0.);}
+else if(uT==34){float a=atan(pc.x,-pc.y);float st=.5+.5*cos(a*5.);float R=e*e*dg*2.9*(.42+.58*pow(st,1.6));c=mix(TA(v),TB(v),1.-smoothstep(R-.02,R,r));}
+else if(uT==35){c=vec4(0.);for(int i=0;i<14;i++){float f=float(i)/13.-.5;float y=v.y+e+bell*.09*f;c+=y<1.?TA(vec2(v.x,max(y,0.))):TB(vec2(v.x,y-1.));}c/=14.;}
+else if(uT==36){float w=p<.5?0.:1.;float b=bell*.6,z=1.+bell*.25;c=vec4(zoomS(w,v,z*1.03,b).r,zoomS(w,v,z,b).g,zoomS(w,v,z*.97,b).b,1.);c.rgb+=pow(bell,4.)*.25;}
+else if(uT==37||uT==38){float k=(uT==37?1.:-1.)*bell*2.6;vec2 u=twirl(v,k);c=mix(TA(u),TB(u),e);}
+else if(uT==39||uT==40){float x=uT==39?v.x:1.-v.x;float x0=e*1.24-.12;float band=exp(-sq((x-x0)*9.));float off=(hash(vec2(floor(v.y*70.),floor(p*20.)))-.5)*.12*band;vec2 u=mr(v+vec2(off,0.));float w=x<x0?1.:0.;c=vec4(S(w,mr(u+vec2(.02*band,0.))).r,S(w,u).g,S(w,mr(u-vec2(.02*band,0.))).b,1.);c.rgb+=vec3(.5,.9,1.)*exp(-sq((x-x0)*60.))*.8;}
+else if(uT>=41&&uT<=48){vec2 d=uT==41?vec2(1.,0.):uT==42?vec2(-1.,0.):uT==43?vec2(0.,1.):uT==44?vec2(0.,-1.):uT==45?vec2(-1.,-1.):uT==46?vec2(1.,-1.):uT==47?vec2(-1.,1.):vec2(1.,1.);float e2=e*e*(3.-2.*e);c=vec4(0.);for(int i=0;i<16;i++){float f=float(i)/15.-.5;float pos=clamp(e2+bell*.16*f,0.,1.);vec2 ua=v+d*pos;c+=in01(ua)?TA(ua):TB(mr(v+d*(pos-1.)));}c/=16.;}
+else if(uT==49){c=mix(TA(v),TB(v),e);c.rgb+=bell*(.55*c.rgb*c.rgb+vec3(.16,.13,.08));}
+else if(uT==50){c=mix(TA(v),TB(v),e);float q=v.x*.7+v.y*.3;float l1=exp(-sq((q-(p*1.7-.35))*3.2));float l2=exp(-sq((q-(p*1.7-.6))*4.5));c.rgb+=(vec3(1.,.5,.12)*l1+vec3(.9,.15,.5)*l2*.6)*bell*1.1;}
+else{float a=-(p<.5?e:e-1.)*3.14159;c=rotS(p<.5?0.:1.,v,a,bell*.5,1.+bell*.35);}
+gl_FragColor=vec4(c.rgb,1.);}`;
+const FS_FX=`#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v;uniform sampler2D uS;uniform float uT,uD,uB,uOA;uniform int uFx;`+GL_COMMON+`
+vec3 T(vec2 u){return texture2D(uS,vec2(u.x,1.-u.y)).rgb;}
+vec3 Z(vec2 u,float sc){return T(mr(.5+(u-.5)/sc));}
+float spark(vec2 uv,float n,float t,float sd){vec2 g=uv*vec2(n*uOA,n);vec2 id=floor(g);vec2 f=fract(g)-.5;float h=hash(id+sd);if(h<.28)return 0.;vec2 d=f-(vec2(hash(id+sd+1.3),hash(id+sd+2.7))-.5)*.5;float tw=pow(max(0.,sin(t*(1.5+h*3.)+h*40.)),6.);float sz=.6+h;d/=sz;return (exp(-dot(d,d)*190.)+.6*(exp(-abs(d.x)*70.)*exp(-abs(d.y)*7.)+exp(-abs(d.y)*70.)*exp(-abs(d.x)*7.)))*tw;}
+float bok(vec2 uv,float n,float t,float sd){uv.y+=t;vec2 g=uv*vec2(n*uOA,n);vec2 id=floor(g);vec2 f=fract(g)-.5;float h=hash(id+sd);if(h<.5)return 0.;float r=length(f-(vec2(hash(id+sd+1.3),hash(id+sd+2.7))-.5)*.4);float R=.12+.14*hash(id+sd+4.1);return smoothstep(R,R-.03,r)*(.35+.65*smoothstep(R-.09,R,r))*(.55+.45*sin(uT*2.*h+h*30.));}
+float dots(vec2 uv,float n,float t,float sd){uv.y-=t;uv.x+=sin(uv.y*6.+sd)*.02;vec2 g=uv*vec2(n*uOA,n);vec2 id=floor(g);vec2 f=fract(g)-.5;float h=hash(id+sd);if(h<.4)return 0.;float r=length(f-(vec2(hash(id+sd+1.3),hash(id+sd+2.7))-.5)*.6);float R=.05+.09*h;return smoothstep(R,R*.2,r)*(.5+.5*h);}
+vec4 conf(vec2 uv,float n,float t,float sd){float col=floor(uv.x*n*uOA);float sp=.22+.3*hash(vec2(col,sd));vec2 g=vec2(uv.x*n*uOA,(uv.y-t*sp)*n*.6+hash(vec2(col,sd+3.))*7.);vec2 id=floor(g);vec2 f=fract(g)-.5;float h=hash(id+sd);if(h<.55)return vec4(0.);float a=t*(2.+h*4.)+h*20.;vec2 d=vec2(f.x*cos(a)-f.y*sin(a),f.x*sin(a)+f.y*cos(a));float hy=.03+.1*abs(cos(t*3.+h*9.));return vec4(pal(h*7.)*(.75+.25*cos(t*3.+h*9.)),step(abs(d.x),.24)*step(abs(d.y),hy));}
+float hrt(vec2 uv,float n,float t,float sd){uv.y+=t;uv.x+=sin(uv.y*5.+sd)*.03;vec2 g=uv*vec2(n*uOA,n);vec2 id=floor(g);vec2 f=fract(g)-.5;float h=hash(id+sd);if(h<.5)return 0.;vec2 d=(f-(vec2(hash(id+sd+1.3),hash(id+sd+2.7))-.5)*.4)/(.11+.1*h);return 1.-smoothstep(-.1,.1,heartS(d));}
+vec3 fw(vec2 p,float t){vec3 c=vec3(0.);for(int b=0;b<3;b++){float fb=float(b);float tt=t/1.7+fb*.37;float id=floor(tt);float lt=fract(tt);vec2 ctr=vec2((hash(vec2(id,fb))-.5)*uOA*.7,(hash(vec2(id,fb+5.))-.5)*.5-.1);vec3 col=pal(hash(vec2(id,fb+9.)));float rad=(1.-exp(-lt*4.))*.3;float fade=(1.-lt)*(1.-lt)*min(1.,lt*9.);for(int i=0;i<18;i++){float fi=float(i);float a=fi*.349+hash(vec2(id,fi))*.3;float rr=rad*(.55+.45*hash(vec2(fi,id+fb)));vec2 q=ctr+vec2(cos(a),sin(a))*rr+vec2(0.,lt*lt*.07);float d=length(p-q);c+=col*fade*.00013/(d*d+.00007);}}return c;}
+void main(){vec2 p=(v-.5)*vec2(uOA,1.);float r=length(p);float dg=length(vec2(uOA,1.))*.5;float bt=exp(-uB*6.);float te=uD-uT;vec3 c;
+if(uFx==1){float sc=1.+.09*bt;c=vec3(Z(v,sc+.02*bt).r,Z(v,sc).g,Z(v,sc-.012*bt).b);}
+else if(uFx==2){float a=sin(uT*2.3)*.04;vec2 d=vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a))/1.1;c=T(mr(d/vec2(uOA,1.)+.5+vec2(sin(uT*1.7)*.01,0.)));}
+else if(uFx==3){c=mix(T(v),Z(v,1.+uB*.4),(1.-uB)*(1.-uB)*.5);}
+else if(uFx==4){float o=.035*sin(uT*3.);c=T(v)*.5+T(mr(v+vec2(o,o*.3)))*.27+T(mr(v-vec2(o,o*.3)))*.23;}
+else if(uFx==5){float o=.005+.022*bt;c=vec3(T(mr(v+vec2(o,0.))).r,T(v).g,T(mr(v-vec2(o,0.))).b);}
+else if(uFx==6){c=T(v);float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.+.4*bt)*(1.+.85*exp(-uB*9.));}
+else if(uFx==7||uFx==31){float k=uFx==7?clamp(te/1.3,0.,1.):clamp(uT/1.1,0.,1.);float R=k*k*dg*1.1;c=T(v)*(1.-smoothstep(R-.02,R,r));c+=vec3(.55,.45,1.)*exp(-abs(r-R)*45.)*.6*(1.-k)*step(.001,k);}
+else if(uFx==8){vec2 d=v-.5;c=T(mr(.5+d*(1.+.75*r*r)/1.22));c*=1.-smoothstep(dg*.8,dg*1.05,r)*.7;}
+else if(uFx==9){c=mix(vec3(1.),T(v),smoothstep(0.,.9,uT));}
+else if(uFx==10){c=mix(vec3(1.),T(v),smoothstep(0.,.9,te));}
+else if(uFx==11){c=T(v)*smoothstep(0.,.9,uT);}
+else if(uFx==12){c=T(v)*smoothstep(0.,.9,te);}
+else if(uFx==13||uFx==14){float k=uFx==13?smoothstep(0.,.9,uT):smoothstep(0.,.9,te);float h=.5*k;c=T(v)*(1.-smoothstep(h-.004,h+.004,abs(v.y-.5)));}
+else if(uFx==15){vec2 e2=min(v,1.-v)*vec2(uOA,1.);float d=min(e2.x,e2.y);float n=(vn(v*vec2(30.*uOA,30.))-.5)*.02+(vn(v*vec2(8.*uOA,8.))-.5)*.028+(vn(v*vec2(90.*uOA,90.))-.5)*.006;vec3 paper=vec3(.97,.95,.9)*(.88+.12*vn(v*vec2(160.*uOA,160.)));c=T(mr(.5+(v-.5)/.9));c=mix(paper,c,smoothstep(.058+n,.064+n,d));c=mix(vec3(.02),c,smoothstep(.026+n*.7,.03+n*.7,d));}
+else if(uFx==16){float t=floor(uT*16.);c=T(v+vec2(0.,(hash(vec2(t,1.))-.5)*.004));float l=dot(c,vec3(.3,.59,.11));c=mix(c,l*vec3(1.08,.95,.76),.7);c+=(hash(v*vec2(640.,360.)+t)-.5)*.16;float x0=hash(vec2(t,7.));c+=.3*smoothstep(.0018,0.,abs(v.x-x0))*step(.55,hash(vec2(t,3.)));c*=(.88+.12*hash(vec2(t,5.)))*(1.-r*r*.55);}
+else if(uFx==17){float ft=floor(uT*30.);float off=(hash(vec2(floor(v.y*240.),ft))-.5)*.004;float yb=fract(uT*.27);float bi=smoothstep(.07,0.,abs(v.y-yb));off+=bi*.035*(hash(vec2(floor(v.y*90.),ft))-.3);c=vec3(T(mr(v+vec2(off+.005,0.))).r,T(mr(v+vec2(off,0.))).g,T(mr(v+vec2(off-.005,0.))).b);c*=.9+.1*sin(v.y*700.);c+=(hash(v*300.+ft)-.5)*.08+bi*.08;}
+else if(uFx==18){c=T(v);float s=spark(v,7.,uT,1.)+spark(v+.13,11.,uT*1.3,7.)*.8+spark(v+.31,17.,uT*1.7,13.)*.55;c+=vec3(1.,.92,.65)*s*1.7;}
+else if(uFx==19){c=T(v);float b=bok(v,4.,uT*.05,1.)*.5+bok(v+.2,6.5,uT*.08,5.)*.42+bok(v+.4,10.,uT*.11,9.)*.32;c=1.-(1.-c)*(1.-vec3(1.,.93,.75)*b);}
+else if(uFx==20){c=T(v);vec4 a=conf(v,9.,uT,1.);vec4 b=conf(v+.37,14.,uT*1.2,6.);c=mix(c,b.rgb,b.a*.9);c=mix(c,a.rgb,a.a);}
+else if(uFx==21){c=T(v);float s=dots(v,7.,uT*.11,1.)+dots(v+.3,12.,uT*.16,4.)*.8+dots(v+.6,20.,uT*.22,8.)*.6;c=mix(c,vec3(1.),clamp(s,0.,1.)*.92);}
+else if(uFx==22){c=T(v)*.82+fw(p,uT);}
+else if(uFx==23){c=T(v);vec3 l=vec3(0.);for(int i=0;i<5;i++){float fi=float(i);vec2 q=vec2(sin(uT*(.7+fi*.23)+fi*2.)*.45*uOA,cos(uT*(.9+fi*.17)+fi)*.42);l+=pal(fi*.2+uT*.07)*exp(-dot(p-q,p-q)*7.)*(.4+.5*bt);}c=1.-(1.-c)*(1.-clamp(l,0.,1.));}
+else if(uFx==24){c=T(v);float q=v.x+v.y*.45;float x0=fract(uT/2.4)*2.2-.4;c+=vec3(1.,.97,.9)*(exp(-sq((q-x0)*9.))*.5+exp(-sq((q-x0)*40.))*.5);}
+else if(uFx==25){c=T(v);float h=hrt(v,5.,uT*.07,1.)+hrt(v+.3,8.,uT*.1,6.)*.8;c=mix(c,vec3(1.,.25,.5),clamp(h,0.,1.)*.85);}
+else if(uFx==26){c=Z(v,1.+.28*clamp(uT/max(uD,.01),0.,1.));}
+else if(uFx==27){c=Z(v,1.28-.28*clamp(uT/max(uD,.01),0.,1.));}
+else if(uFx==28){float t=floor(uT*24.);vec2 o=(vec2(hash(vec2(t,1.)),hash(vec2(t,2.)))-.5)*(.012+.03*bt);c=Z(v+o,1.06);}
+else if(uFx==29){c=T(v);float q=v.x*.7+v.y*.3;float ph=fract(uT/4.);float l1=exp(-sq((q-(ph*1.8-.4))*2.6));float l2=exp(-sq((q-(ph*1.8-.75))*4.));c=1.-(1.-c)*(1.-clamp(vec3(1.,.5,.12)*l1*.7+vec3(.9,.15,.5)*l2*.4,0.,1.));}
+else if(uFx==32){c=T(vec2(v.x<.5?v.x:1.-v.x,v.y));}
+else if(uFx==33){c=T(vec2(v.x,v.y<.5?v.y:1.-v.y));}
+else c=T(v);
+gl_FragColor=vec4(c,1.);}`;
+function prog(fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh)}
+  gl.bindAttribLocation(p,0,"p");gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+  const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i);u[a.name]=gl.getUniformLocation(p,a.name)}return{p,u}}
+function mkTex(){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
+function mkTarget(w,h){const tex=mkTex();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return{fb,tex,w,h}}
+function freeTarget(t){if(t){gl.deleteFramebuffer(t.fb);gl.deleteTexture(t.tex)}}
+function initGL(){gl=cv.getContext("webgl",{alpha:false,antialias:false,premultipliedAlpha:false,powerPreference:"high-performance"});if(!gl)throw new Error("המכשיר לא תומך בגרפיקה הנדרשת");
+  PR={clip:prog(FS_CLIP),cover:prog(FS_COVER),blur:prog(FS_BLUR),tr:prog(FS_TR),tr2:prog(FS_TR2),fx:prog(FS_FX)};
+  quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  S1=mkTarget(96,96);S2=mkTarget(96,96);vtex=[mkTex(),mkTex()];TA=TB=TC=null;TX.clear();sizeTargets()}
+function sizeTargets(){if(TA&&TA.w===cv.width&&TA.h===cv.height)return;freeTarget(TA);freeTarget(TB);freeTarget(TC);TA=mkTarget(cv.width,cv.height);TB=mkTarget(cv.width,cv.height);TC=mkTarget(cv.width,cv.height)}
+function pass(pr,target,w,h){gl.bindFramebuffer(gl.FRAMEBUFFER,target?target.fb:null);gl.viewport(0,0,target?target.w:w,target?target.h:h);gl.useProgram(pr.p)}
+function bindTex(unit,tex,loc){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(loc,unit)}
+const quadDraw=()=>gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+cv.addEventListener("webglcontextlost",e=>{e.preventDefault()});
+cv.addEventListener("webglcontextrestored",()=>{try{initGL();redraw()}catch(e){}});
+
+/* טקסטורות של תמונות (נטענות לפי הצורך, נשמרות רק האחרונות) */
+const TX=new Map();
+function imgTex(m){let e=TX.get(m.id);if(e){e.last=performance.now();return e}
+  e={tex:null,ready:false,last:performance.now()};TX.set(m.id,e);
+  const mx=1600,s=Math.min(1,mx/Math.max(m.w,m.h)),o={imageOrientation:"from-image"};if(s<1){o.resizeWidth=Math.round(m.w*s);o.resizeHeight=Math.round(m.h*s);o.resizeQuality="high"}
+  e.p=createImageBitmap(m.file,o).then(b=>{if(TX.get(m.id)!==e){b.close();return}e.tex=mkTex();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,b);b.close();e.ready=true;if(!playing&&!exporting)redraw()}).catch(()=>{e.fail=true});
+  if(TX.size>8){const arr=[...TX.entries()].sort((a,b)=>a[1].last-b[1].last);for(const[id,x]of arr){if(TX.size<=7)break;if(x.ready){gl.deleteTexture(x.tex);TX.delete(id)}}}
+  return e}
+/* נגני וידאו (רק של הקטעים הקרובים) */
+const VE=new Map();
+function vel(c){let e=VE.get(c.id);if(!e){e=el("video");e.playsInline=true;e.preload="auto";e.src=media(c).url;e.muted=true;VE.set(c.id,e)}return e}
+function gcVideos(keep){for(const[id,e]of VE)if(!keep.has(id)){try{e.pause();e.removeAttribute("src");e.load()}catch(x){}VE.delete(id)}}
+function syncVideo(c,tau,active){const e=vel(c),m=media(c);const st=clamp(c.a+tau*c.speed,0,Math.max(0,m.dur-.04));
+  const v=active?clamp(c.vol,0,1):0;e.muted=v<=0||exporting;if(!e.muted)e.volume=v;
+  if(playing&&active){e.playbackRate=clamp(c.speed,.25,4);if(e.paused){if(Math.abs(e.currentTime-st)>.06)e.currentTime=st;e.play().catch(()=>{})}else if(Math.abs(e.currentTime-st)>.4)e.currentTime=st}
+  else{if(!e.paused)e.pause();if(!e.seeking&&Math.abs(e.currentTime-st)>.04)e.currentTime=st}}
+async function seekExact(c,tau){const e=vel(c),m=media(c);if(e.readyState<1)await once(e,"loadedmetadata",6000);
+  const st=clamp(c.a+tau*c.speed,0,Math.max(0,m.dur-.05));
+  if(Math.abs(e.currentTime-st)>.001||e.readyState<2){await new Promise(res=>{let dn=false;const f=()=>{if(dn)return;dn=true;e.removeEventListener("seeked",f);res()};e.addEventListener("seeked",f);e.currentTime=st;setTimeout(f,3000)})}
+  for(let i=0;i<60&&e.readyState<2;i++)await sleep(25)}
+
+function rotM(c){const k=((c.rot%4)+4)%4;const R=[[1,0,0,1],[0,-1,1,0],[-1,0,0,-1],[0,1,-1,0]][k];let[a,b,cc,d]=R;if(c.flip){a=-a;b=-b}return new Float32Array([a,b,cc,d])}
+function motionAt(c,p,fill,oa){const k=fill?1:.5;switch(c.motion){
+  case"in":return[1+.13*k*p,0,0];case"out":return[1+.13*k*(1-p),0,0];
+  case"left":return[fill?1.12:1,(.5-p)*.1*oa*k,0];case"right":return[fill?1.12:1,(p-.5)*.1*oa*k,0];
+  case"up":return[fill?1.12:1,0,(.5-p)*.1*k];case"down":return[fill?1.12:1,0,(p-.5)*.1*k];default:return[1,0,0]}}
+function hex3(h){const n=parseInt((h||"#000000").slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
+/* מצייר קטע אחד אל יעד */
+function renderClip(c,tau,target,slot){const m=media(c);let tex=null;
+  if(m.kind==="image"){const e=imgTex(m);if(e.ready)tex=e.tex}
+  else{const e=vel(c);if(e.readyState>=2){tex=vtex[slot];gl.bindTexture(gl.TEXTURE_2D,tex);try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,e)}catch(x){tex=null}}}
+  gl.bindFramebuffer(gl.FRAMEBUFFER,target.fb);
+  if(!tex){gl.viewport(0,0,target.w,target.h);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);return false}
+  const oa=target.w/target.h,sa=effAspect(c),Mx=rotM(c);let hw,hh;const fill=c.fit==="fill";
+  if((sa>oa)!==fill){hw=oa/2;hh=hw/sa}else{hh=.5;hw=hh*sa}
+  hw*=c.scale;hh*=c.scale;const covers=hw>=oa/2-.002&&hh>=.498;
+  const[z,px,py]=motionAt(c,clamp(tau/cdur(c),0,1),covers,oa);
+  let bg=covers?0:(c.bg==="blur"?1:c.bg==="mirror"?3:2);
+  if(bg===1){let u=PR.cover.u;pass(PR.cover,S1);bindTex(0,tex,u.uS);gl.uniformMatrix2fv(u.uM,false,Mx);gl.uniform2f(u.uSc,sa>oa?oa/sa:1,sa>oa?1:sa/oa);quadDraw();
+    u=PR.blur.u;for(let i=0;i<2;i++){pass(PR.blur,S2);bindTex(0,S1.tex,u.uS);gl.uniform2f(u.uD,(1+i)/96,0);quadDraw();pass(PR.blur,S1);bindTex(0,S2.tex,u.uS);gl.uniform2f(u.uD,0,(1+i)/96);quadDraw()}}
+  const fxk=FXK[c.fx]||0,dst=fxk?TC:target;const u=PR.clip.u;pass(PR.clip,dst);bindTex(0,tex,u.uS);bindTex(1,S1.tex,u.uBl);
+  gl.uniform1f(u.uOA,oa);gl.uniform1f(u.uZoom,z);gl.uniform1f(u.uPx,1/dst.h);gl.uniform2f(u.uFg,hw,hh);gl.uniform2f(u.uPan,px,py);gl.uniformMatrix2fv(u.uM,false,Mx);gl.uniform1i(u.uBg,bg);
+  gl.uniform3fv(u.uCol,hex3(c.col));
+  const f=FILT[c.filt]?FILT[c.filt][1]:{},a=c.adj||{},g=k=>(f[k]||0)+(a[k]||0);
+  gl.uniform1f(u.uBr,g("br")*.5);gl.uniform1f(u.uCo,g("co"));gl.uniform1f(u.uSa,Math.max(-1,g("sa")));gl.uniform1f(u.uWa,g("wa"));gl.uniform1f(u.uVi,clamp(g("vi"),0,1));gl.uniform1f(u.uFa,clamp(g("fa"),0,1));
+  gl.uniform1f(u.uTa,f.ta||0);gl.uniform3fv(u.uTint,f.tint||[1,1,1]);quadDraw();
+  if(fxk){const x=PR.fx.u;pass(PR.fx,target);bindTex(0,TC.tex,x.uS);gl.uniform1f(x.uT,tau);gl.uniform1f(x.uD,cdur(c));gl.uniform1f(x.uB,beatPhase(curT));gl.uniform1f(x.uOA,oa);gl.uniform1i(x.uFx,fxk);quadDraw()}
+  return true}
+let BG={k:"",a:[]};
+function beatPhase(t){const k=P.tracks.map(x=>x.m+":"+x.a+":"+x.b).join("|")+"|"+P.opts.xf+"|"+Math.ceil(L.total);if(BG.k!==k)BG={k,a:beatGrid(L.total+1)};const a=BG.a;if(a.length<2)return(t/.5)%1;
+  if(t<a[0]){const per=a[1]-a[0];return(((t-a[0])/per)%1+1)%1}let lo=0,hi=a.length-1;while(hi-lo>1){const md=(lo+hi)>>1;if(a[md]<=t)lo=md;else hi=md}if(a[hi]<=t)lo=hi;const nx=lo+1<a.length?a[lo+1]:a[lo]+(a[lo]-a[lo-1]);return clamp((t-a[lo])/Math.max(.05,nx-a[lo]),0,1)}
+function drawFrame(t){if(!gl)return;sizeTargets();const f=frameAt(t);curT=t;
+  if(!f){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);return}
+  const A=P.clips[f.a];renderClip(A,f.t-L.s[f.a],TA,0);let k=0,p=0;
+  if(f.b>=0){const B=P.clips[f.b];renderClip(B,f.t-L.s[f.b],TB,1);k=TRK[A.tr.t];if(k==null||k<0)k=0;p=f.p}
+  const pr=k>=19?PR.tr2:PR.tr,u=pr.u;pass(pr,null,cv.width,cv.height);bindTex(0,TA.tex,u.uA);bindTex(1,(f.b>=0?TB:TA).tex,u.uB);gl.uniform1f(u.uP,p);gl.uniform1f(u.uOA,cv.width/cv.height);gl.uniform1i(u.uT,k);quadDraw()}
+/* מכין את מה שצריך סביב זמן t (וידאו במקום הנכון, התמונה הבאה נטענת) */
+function prepare(t){const f=frameAt(t);if(!f)return;const keep=new Set(),n=P.clips.length;
+  const act=[f.a];if(f.b>=0)act.push(f.b);const nx=(f.b>=0?f.b:f.a)+1;
+  for(const i of act){const c=P.clips[i];if(isVid(c)){keep.add(c.id);syncVideo(c,f.t-L.s[i],true)}else imgTex(media(c))}
+  if(nx<n){const c=P.clips[nx];if(isVid(c)){keep.add(c.id);if(!exporting)syncVideo(c,0,false)}else imgTex(media(c))}
+  gcVideos(keep)}
+async function prepareExact(t){const f=frameAt(t);if(!f)return;const keep=new Set();const act=[f.a];if(f.b>=0)act.push(f.b);
+  for(const i of act){const c=P.clips[i];if(isVid(c)){keep.add(c.id);await seekExact(c,f.t-L.s[i])}else{const e=imgTex(media(c));if(!e.ready&&!e.fail)await e.p}}
+  gcVideos(keep)}
+
+/* ---------- ניגון ---------- */
+let AC=null,nodes=[];
+function ac(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)({latencyHint:"playback"});return AC}
+function now(){return playing?Math.min(L.total,AC.currentTime-t0):pos}
+function gainAt(s,x){let g=1;if(s.fi>0)g=Math.min(g,x/s.fi);if(s.fo>0)g=Math.min(g,(s.dur-x)/s.fo);return clamp(g,0,1)*s.vol*P.opts.mvol}
+function scheduleMusic(ctx,dest,from,base,total,keep){for(const s of musicSegs(total)){if(s.at+s.dur<=from+.01)continue;const rel=Math.max(0,from-s.at),when=base+s.at+rel;
+    const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=s.m.buf;src.connect(g);g.connect(dest);
+    g.gain.setValueAtTime(gainAt(s,rel),when);for(const x of[s.fi,s.dur-s.fo,s.dur])if(x>rel+.001)g.gain.linearRampToValueAtTime(gainAt(s,x),base+s.at+x);
+    src.start(when,s.off+rel,s.dur-rel);if(keep)keep.push(src)}}
+async function play(){if(!P.clips.length||exporting)return;layout();if(pos>=L.total-.05)pos=0;await ac().resume();t0=AC.currentTime+.05-pos;nodes=[];scheduleMusic(AC,AC.destination,pos,t0,L.total,nodes);playing=true;$("#playB").textContent="⏸";loop()}
+function pause(){if(!playing)return;pos=clamp(now(),0,L.total);playing=false;nodes.forEach(n=>{try{n.stop()}catch(e){}});nodes=[];for(const e of VE.values())e.pause();$("#playB").textContent="▶";redraw()}
+function seek(t){const w=playing;if(w)pause();pos=clamp(t,0,L.total);if(w)play();else redraw()}
+let raf=0;
+function loop(){cancelAnimationFrame(raf);const f=()=>{if(!playing)return;const t=now();if(t>=L.total-.01){pause();pos=L.total;updTransport(pos);return}prepare(t);drawFrame(t);updTransport(t);raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
+let rdH=0;
+function redraw(){if(exporting||playing)return;layout();pos=clamp(pos,0,L.total);prepare(pos);drawFrame(pos);updTransport(pos);
+  // וידאו שעדיין זז למקום: מציירים שוב כשהוא מוכן
+  clearTimeout(rdH);const f=frameAt(pos);if(f){const ids=[f.a,f.b].filter(i=>i>=0).map(i=>P.clips[i]).filter(isVid);if(ids.some(c=>{const e=vel(c);return e.seeking||e.readyState<2}))rdH=setTimeout(redraw,120)}}
+function updTransport(t){$("#tm").textContent=fmt(t)+" / "+fmt(L.total);if(!seeking)$("#seek").value=L.total?Math.round(t/L.total*1000):0;
+  const f=frameAt(t),cur=f?(f.b>=0&&f.p>.5?f.b:f.a):-1;if(cur!==updTransport.c){updTransport.c=cur;document.querySelectorAll(".cl").forEach((e,i)=>e.classList.toggle("cur",i===cur))}}
+let seeking=false;
+
+/* ---------- ביטול / חזרה ---------- */
+let undo=[],redo=[];
+function snap(){return JSON.stringify(P)}
+function pushUndo(s){undo.push(s||snap());if(undo.length>40)undo.shift();redo=[];updUndo()}
+function restore(s){P=JSON.parse(s);sel=clamp(sel,-1,P.clips.length-1);changed(true)}
+function updUndo(){$("#undoB").disabled=!undo.length;$("#redoB").disabled=!redo.length}
+function changed(tl){layout();if(tl)renderTL();renderTools();renderMusicBar();fitCanvas();if(playing)pause();redraw();saveSoon();updUndo()}
+
+/* ---------- מסך הפתיחה ---------- */
+function chipRow(host,items,cur,on){host.innerHTML="";for(const[k,n]of items){const b=el("button","chip"+(k===cur?" on":""),n);b.onclick=()=>on(k);host.appendChild(b)}}
+function renderStart(){const all=[...M.values()],im=all.filter(m=>m.kind==="image").length,vi=all.filter(m=>m.kind==="video").length,au=all.filter(m=>m.kind==="audio").length;
+  $("#have").hidden=!all.length;$("#count").textContent=[im&&im+" תמונות",vi&&vi+" סרטונים",au&&au+" שירים"].filter(Boolean).join(" · ");
+  const g=$("#grid");g.innerHTML="";for(const m of all){const d=el("div","th"+(m.kind==="audio"?" au":""));
+    if(m.kind==="audio")d.innerHTML="🎵<span></span>",d.querySelector("span").textContent=m.name;else d.innerHTML='<img src="'+m.thumb+'">'+(m.kind==="video"?'<span class="k">▶ '+fmt(m.dur)+"</span>":"");
+    const x=el("button","x","✕");x.onclick=()=>removeMedia(m.id);d.appendChild(x);g.appendChild(d)}
+  let p=0,l=0;for(const m of all){if(m.kind==="audio")continue;if(m.w>m.h*1.1)l++;else p++}
+  const tip=$("#tipOri");tip.hidden=!(p&&l);if(p&&l)tip.textContent="💡 יש כאן "+p+" לאורך ו-"+l+" לרוחב. קליפ יוצא הכי יפה כשכולם באותו כיוון, אבל אל דאגה: אני משלים רקע מתאים לכל תמונה שלא מתאימה.";
+  chipRow($("#styleC"),Object.entries(STYLES).map(([k,s])=>[k,s.n]),P.style,k=>{P.style=k;renderStart()});
+  chipRow($("#ratioC"),Object.entries(RATIO_N),startRatio,k=>{startRatio=k;renderStart()});
+  $("#go").disabled=!(im+vi);$("#resume").hidden=!P.clips.length}
+let startRatio="auto";
+async function removeMedia(id){const m=M.get(id);if(!m)return;M.delete(id);URL.revokeObjectURL(m.url);idb("files","readwrite",s=>s.delete(id));
+  P.clips=P.clips.filter(c=>c.m!==id);P.tracks=P.tracks.filter(t=>t.m!==id);saveSoon();renderStart()}
+function show(scr){$("#start").hidden=scr!=="start";$("#edit").hidden=scr!=="edit";if(scr==="edit"){if(sel<0&&P.clips.length)sel=0;fitCanvas();changed(true)}else{if(playing)pause();closeSheet();renderStart()}}
+
+/* ---------- קנבס ---------- */
+function fitCanvas(){const oa=outAspect(),sh=720;let w,h;if(oa>=1){h=sh;w=Math.round(sh*oa/2)*2}else{w=sh;h=Math.round(sh/oa/2)*2}
+  if(!exporting&&(cv.width!==w||cv.height!==h)){cv.width=w;cv.height=h}
+  const st=$("#stage"),bw=st.clientWidth-20,bh=st.clientHeight-8;if(bw<=0||bh<=0)return;let cw=bw,ch=cw/oa;if(ch>bh){ch=bh;cw=ch*oa}cv.style.width=Math.floor(cw)+"px";cv.style.height=Math.floor(ch)+"px"}
+addEventListener("resize",()=>{fitCanvas();redraw()});
+
+/* ---------- ציר הקטעים ---------- */
+function renderTL(){const h=$("#tl");h.innerHTML="";P.clips.forEach((c,i)=>{const m=media(c),d=el("button","cl"+(i===sel?" sel":""));
+    d.innerHTML='<img src="'+(m.thumb||"")+'"><span class="d">'+cdur(c).toFixed(1)+"</span>"+(m.kind==="video"?'<span class="v">🎞️</span>':"");
+    d.onclick=()=>{sel=i;renderTL();renderTools();if(!(now()>=L.s[i]&&now()<L.s[i]+cdur(c)-(L.T[i]||0)))seek(L.s[i]+(i>0?L.T[i-1]:0)+.01)};h.appendChild(d);
+    if(i<P.clips.length-1){const t=TR.find(x=>x[0]===c.tr.t)||TR[0],b=el("button","trb"+(c.tr.t==="none"?" off":""),t[2]);b.title=t[1];b.onclick=()=>{sel=i;renderTL();renderTools();openTool("trans")};h.appendChild(b)}});
+  const a=el("button","addc","+");a.onclick=()=>pickFiles(true);h.appendChild(a);updTransport.c=-2;updTransport(now());
+  const s=h.querySelector(".sel");if(s)s.scrollIntoView({block:"nearest",inline:"nearest"})}
+function renderMusicBar(){const n=P.tracks.length;$("#musicTx").textContent=n?(n===1?(M.get(P.tracks[0].m)||{}).name:n+" שירים")+" · "+fmt(musicLen()):"בלי מוזיקה · הקש כדי להוסיף שיר"}
+const TOOLS=[["add","➕","הוסף",1],["auto","🎲","סידור חכם",1],["ratio","📐","צורת מסך",1],["music","🎵","מוזיקה",1],0,
+  ["dur","⏱️","אורך"],["split","✂️","פיצול"],["trans","🔀","מעבר"],["bg","🖼️","רקע וגודל"],["adj","🎚️","התאמה"],["filt","✨","פילטר"],["fx","🪄","אפקט"],["mot","🎥","תנועה"],["speed","⏩","מהירות"],["vol","🔊","עוצמה"],["rot","⟳","סיבוב"],["flip","⇋","היפוך"],["dup","⧉","שכפול"],["mvL","◀","הזז"],["mvR","▶","הזז"],["del","🗑️","מחיקה"]];
+function renderTools(){const h=$("#tools");h.innerHTML="";const c=P.clips[sel];for(const t of TOOLS){if(!t){h.appendChild(el("div","sepv"));continue}
+    const b=el("button","tool"+(t[3]?" g":""),"<i>"+t[1]+"</i>"+t[2]);let off=!t[3]&&!c;
+    if(c){const v=isVid(c);if(t[0]==="speed"||t[0]==="vol")off=!v;if(t[0]==="mvL")off=sel<=0;if(t[0]==="mvR")off=sel>=P.clips.length-1;if(t[0]==="trans")off=sel>=P.clips.length-1}
+    b.disabled=off;b.onclick=()=>openTool(t[0]);h.appendChild(b)}}
+
+/* ---------- חלון הכלים ---------- */
+let shSnap=null;
+function sheet(title,help){if(!$("#sheet").hidden)closeSheet();shSnap=snap();$("#shT").textContent=title;$("#shHelp").textContent=help||"";$("#shHelp").hidden=true;$("#shQ").hidden=!help;const b=$("#shB");b.innerHTML="";$("#sheet").hidden=false;$("#edit").classList.add("sh");requestAnimationFrame(shFit);return b}
+function shFit(){const o=!$("#sheet").hidden;$("#edit").style.paddingBottom=o?$("#sheet").offsetHeight+"px":"";fitCanvas()}
+try{new ResizeObserver(shFit).observe($("#sheet"))}catch(e){}
+function closeSheet(){if($("#sheet").hidden)return;$("#sheet").hidden=true;$("#edit").classList.remove("sh");shFit();if(shSnap&&shSnap!==snap()){undo.push(shSnap);if(undo.length>40)undo.shift();redo=[];updUndo();renderTL()}shSnap=null}
+$("#shClose").onclick=closeSheet;$("#shQ").onclick=()=>{$("#shHelp").hidden=!$("#shHelp").hidden};
+function slider(host,label,min,max,step,val,show,on){const r=el("div","row"),a=el("span",null,label),i=el("input"),v=el("span","val",show(val));i.type="range";i.min=min;i.max=max;i.step=step;i.value=val;
+  i.oninput=()=>{const x=+i.value;v.textContent=show(x);on(x)};r.append(a,i,v);host.appendChild(r);return i}
+function chipGrid(host,items,cur,on){const g=el("div","gridc");for(const[k,n]of items){const b=el("button","chip"+(k===cur?" on":""),n);b.dataset.k=k;b.onclick=()=>{g.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));b.classList.add("on");on(k)};g.appendChild(b)}host.appendChild(g);return g}
+function chipGroups(host,items,gi,cur,on){const gs=[];for(const it of items)if(!gs.includes(it[gi]))gs.push(it[gi]);const all=[];for(const g of gs){const h=el("div","row");h.style.cssText="margin:10px 0 4px;font-weight:700;font-size:13.5px;color:var(--mut)";h.textContent=g;host.appendChild(h);const gr=chipGrid(host,items.filter(it=>it[gi]===g).map(it=>[it[0],it.lbl]),cur,k=>{all.forEach(x=>x.querySelectorAll(".chip").forEach(q=>{if(q.dataset.k!==k)q.classList.remove("on")}));on(k)});all.push(gr)}}
+function btnRow(host,items){const r=el("div","row");r.style.flexWrap="wrap";for(const[n,f,pri]of items){const b=el("button","btn sm"+(pri?" pri":""),n);b.onclick=f;r.appendChild(b)}host.appendChild(r);return r}
+const live=()=>{layout();if(playing)pause();redraw();saveSoon();renderMusicBar()};
+function previewTrans(i){layout();if(i<0||i>=P.clips.length-1)return;const st=Math.max(0,L.s[i+1]-.9);if(playing)pause();pos=st;play().then(()=>{const end=L.s[i+1]+L.T[i]+.9;const h=setInterval(()=>{if(!playing){clearInterval(h);return}if(now()>=end){clearInterval(h);pause()}},60)})}
+function openTool(k){const c=P.clips[sel],i=sel;
+  if(k==="add")return pickFiles(true);
+  if(k==="rot"){pushUndo();c.rot=(c.rot+1)%4;if(c.fa)autoFit(c);return changed(true)}
+  if(k==="flip"){pushUndo();c.flip=!c.flip;return changed(false)}
+  if(k==="dup"){pushUndo();const d=JSON.parse(JSON.stringify(c));d.id=uid();P.clips.splice(i+1,0,d);sel=i+1;return changed(true)}
+  if(k==="del"){pushUndo();P.clips.splice(i,1);sel=Math.min(i,P.clips.length-1);closeSheet();return changed(true)}
+  if(k==="mvL"||k==="mvR"){const j=i+(k==="mvL"?-1:1);if(j<0||j>=P.clips.length)return;pushUndo();[P.clips[i],P.clips[j]]=[P.clips[j],P.clips[i]];sel=j;return changed(true)}
+  if(k==="split"){const t=now(),tau=t-L.s[i];if(!(tau>.3&&cdur(c)-tau>.3)){toast("עמוד עם הסמן באמצע הקטע שרוצים לפצל");return}
+    pushUndo();const d=JSON.parse(JSON.stringify(c));d.id=uid();if(isVid(c)){c.b=c.a+tau*c.speed;d.a=c.b}else{d.dur=c.dur-tau;c.dur=tau}c.tr={t:"none",d:c.tr.d};P.clips.splice(i+1,0,d);return changed(true)}
+  if(k==="dur"){const m=media(c);
+    if(m.kind==="image"){const b=sheet("⏱️ כמה זמן התמונה מוצגת","גוררים כדי לקצר או להאריך את התמונה. הקליפ מתעדכן מיד.");slider(b,"אורך",.5,15,.1,c.dur,x=>x.toFixed(1)+" שנ'",x=>{c.dur=x;live()})}
+    else{const b=sheet("⏱️ חיתוך הסרטון","בוחרים מאיפה הסרטון מתחיל ואיפה הוא נגמר. התמונה קופצת למקום שבחרת כדי שתראה בדיוק.");
+      const s1=slider(b,"התחלה",0,m.dur,.05,c.a,fmtS,x=>{c.a=Math.min(x,c.b-.3);s1.value=c.a;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;redraw();inf()});
+      const s2=slider(b,"סוף",0,m.dur,.05,c.b,fmtS,x=>{c.b=Math.max(x,c.a+.3);s2.value=c.b;live();pos=Math.max(0,L.s[sel]+cdur(c)-.05);redraw();inf()});
+      const info=el("div","row");b.appendChild(info);const inf=()=>info.textContent="אורך הקטע בקליפ: "+cdur(c).toFixed(1)+" שניות (מתוך "+m.dur.toFixed(1)+")";inf()}return}
+  if(k==="trans"){const b=sheet("🔀 המעבר לקטע הבא","בוחרים איך עוברים מהקטע הזה לקטע שאחריו. כל בחירה מתנגנת מיד כדי שתראה אותה.");
+    slider(b,"משך המעבר",.2,2.5,.05,c.tr.d,x=>x.toFixed(2)+" שנ'",x=>{c.tr.d=x;live()});
+    TR.forEach(t=>t.lbl=t[2]+" "+t[1]);chipGroups(b,TR,4,c.tr.t,x=>{c.tr.t=x;live();renderTL();previewTrans(sel)});
+    btnRow(b,[["החל על כל המעברים",()=>{P.clips.forEach(x=>x.tr={t:c.tr.t,d:c.tr.d});live();renderTL();toast("הוחל על כל הקליפ")}],["🎲 מעברים אקראיים לכולם",()=>{const st=STYLES[P.style];P.clips.forEach(x=>x.tr.t=st.set[Math.floor(Math.random()*st.set.length)]);live();renderTL()}]]);return}
+  if(k==="bg"){const b=sheet("🖼️ רקע וגודל","כשהתמונה לא ממלאת את המסך (למשל תמונה לרוחב בקליפ לאורך), בוחרים מה יהיה מסביב: רקע מטושטש מאותה תמונה, שיקוף שממשיך אותה, צבע, או למלא את כל המסך.");
+    const cur=c.fit==="fill"?"fill":c.bg;chipGrid(b,[["blur","💧 רקע מטושטש"],["mirror","🪞 שיקוף"],["color","🎨 צבע"],["fill","⛶ מילוי מסך"]],cur,x=>{c.fa=false;if(x==="fill")c.fit="fill";else{c.fit="fit";c.bg=x}live()});
+    slider(b,"גודל",.5,2.5,.01,c.scale,x=>Math.round(x*100)+"%",x=>{c.scale=x;live()});
+    const r=el("div","row");r.appendChild(el("span",null,"צבע רקע"));for(const col of["#000000","#ffffff","#1f1b2e","#f5e6c8","#7c3aed","#ec4899","#0ea5e9","#16a34a","#b45309"]){const s=el("button","sw"+(c.col===col?" on":""));s.style.background=col;s.onclick=()=>{c.col=col;c.fit="fit";c.bg="color";c.fa=false;r.querySelectorAll(".sw").forEach(x=>x.classList.remove("on"));s.classList.add("on");live()};r.appendChild(s)}b.appendChild(r);
+    btnRow(b,[["החל את הרקע על כל הקטעים",()=>{P.clips.forEach(x=>{x.bg=c.bg;x.col=c.col;if(c.fit==="fill"){x.fit="fill";x.fa=false}});live();toast("הוחל על כל הקליפ")}]]);return}
+  if(k==="adj"){const b=sheet("🎚️ התאמת התמונה","משנים בהירות, צבע ועוד. גוררים ורואים את השינוי מיד.");const sl=[];
+    for(const[key,n]of ADJ){const lo=(key==="vi"||key==="fa")?0:-1;sl.push(slider(b,n,lo,1,.01,c.adj[key]||0,x=>Math.round(x*100),x=>{c.adj[key]=x;live()}))}
+    btnRow(b,[["↺ איפוס",()=>{c.adj={};sl.forEach(s=>{s.value=0;s.oninput()});live()}],["החל על כל הקטעים",()=>{P.clips.forEach(x=>x.adj={...c.adj});live();toast("הוחל על כל הקליפ")}]]);return}
+  if(k==="filt"){const b=sheet("✨ פילטר","מראה מוכן בלחיצה אחת.");chipGrid(b,Object.entries(FILT).map(([k2,f])=>[k2,f[0]]),c.filt,x=>{c.filt=x;live()});
+    btnRow(b,[["החל על כל הקטעים",()=>{P.clips.forEach(x=>x.filt=c.filt);live();toast("הוחל על כל הקליפ")}]]);return}
+  if(k==="fx"){const b=sheet("🪄 אפקט על הקטע","אפקט שרץ על כל הקטע: נצנוצים, קונפטי, מסגרת נייר, פעימה לפי קצב המוזיקה ועוד. כל בחירה מתנגנת מיד. אפקטי \"קצב\" פועמים לפי הביט של השיר.");
+    btnRow(b,[["החל על כל הקטעים",()=>{P.clips.forEach(x=>x.fx=c.fx);live();toast("הוחל על כל הקליפ")}],["הסר מכל הקטעים",()=>{P.clips.forEach(x=>x.fx="none");live();toast("האפקטים הוסרו")}]]);
+    FX.forEach(t=>t.lbl=t[1]);chipGroups(b,FX,3,c.fx||"none",x=>{c.fx=x;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});return}
+  if(k==="mot"){const b=sheet("🎥 תנועה","תנועה עדינה שנותנת חיים לתמונה: התקרבות, התרחקות או תזוזה לצד.");chipGrid(b,Object.entries(MOT),c.motion,x=>{c.motion=x;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});return}
+  if(k==="speed"){const b=sheet("⏩ מהירות הסרטון","פחות מ-1 זה הילוך איטי, יותר מ-1 זה מהיר.");slider(b,"מהירות",.25,4,.05,c.speed,x=>"x"+x.toFixed(2),x=>{c.speed=x;live();renderTL()});return}
+  if(k==="vol"){const b=sheet("🔊 עוצמת הקול של הסרטון","0 משתיק את הסרטון כך שנשמעת רק המוזיקה.");slider(b,"עוצמה",0,1,.01,c.vol,x=>Math.round(x*100)+"%",x=>{c.vol=x;live()});return}
+  if(k==="ratio"){const b=sheet("📐 צורת המסך","לאורך מתאים לסטטוס ולוואטסאפ, לרוחב מתאים ליוטיוב ולמסך מחשב.");chipGrid(b,Object.entries(RATIOS).map(([k2])=>[k2,RATIO_N[k2]]),P.ratio,x=>{P.ratio=x;P.clips.forEach(q=>{if(q.fa)autoFit(q)});fitCanvas();live();renderTL()});return}
+  if(k==="auto"){const b=sheet("🎲 סידור חכם מחדש","האפליקציה בוחרת מחדש אורכים, מעברים ותנועה לפי הסגנון, ומתאימה את החיתוכים לקצב המוזיקה. סדר הקטעים שלך נשמר.");
+    chipGrid(b,Object.entries(STYLES).map(([k2,s])=>[k2,s.n]),P.style,x=>{P.style=x});
+    btnRow(b,[["✨ סדר לי מחדש",()=>{autoBuild(true);changed(true);toast("סודר מחדש");pos=0;play()},1],["🎵 רק התאם לקצב המוזיקה",()=>{fitToMusic();changed(true);toast("החיתוכים הותאמו לקצב")}]]);return}
+  if(k==="music")return musicSheet()}
+const fmtS=x=>x.toFixed(1)+" שנ'";
+function musicSheet(){const b=sheet("🎵 מוזיקה","השירים מתנגנים לפי הסדר, עם מעבר חלק מאחד לשני. אם הקליפ ארוך מהמוזיקה היא מתחילה שוב, ובסוף הקליפ היא דועכת בעדינות.");
+  const draw=()=>{b.innerHTML="";P.tracks.forEach((t,i)=>{const m=M.get(t.m),r=el("div","trk");const s=el("span");s.textContent=m?m.name:"?";r.appendChild(s);r.appendChild(el("small",null,fmt(t.b-t.a)+(m&&m.bpm?" · "+m.bpm+" BPM":"")));
+      const up=el("button","q","↑"),rm=el("button","q","✕");up.disabled=!i;up.onclick=()=>{[P.tracks[i-1],P.tracks[i]]=[P.tracks[i],P.tracks[i-1]];live();draw()};rm.onclick=()=>{P.tracks.splice(i,1);live();draw()};r.append(up,rm);b.appendChild(r)});
+    if(!P.tracks.length)b.appendChild(el("div","row","עדיין אין מוזיקה בקליפ."));
+    btnRow(b,[["➕ הוסף שיר",()=>pickFiles(true,"audio/*"),1],["🎵 התאם את הקליפ למוזיקה",()=>{fitToMusic();changed(true);toast("אורך הקליפ והחיתוכים הותאמו למוזיקה")}]]);
+    slider(b,"עוצמת מוזיקה",0,1,.01,P.opts.mvol,x=>Math.round(x*100)+"%",x=>{P.opts.mvol=x;live()});
+    if(P.tracks.length>1)slider(b,"מעבר בין שירים",0,6,.1,P.opts.xf,fmtS,x=>{P.opts.xf=x;live()});
+    if(P.clips.some(isVid))btnRow(b,[["🔇 השתק את כל הסרטונים",()=>{P.clips.forEach(c=>{if(isVid(c))c.vol=0});live();toast("הסרטונים הושתקו")}],["🔊 השמע את קול הסרטונים",()=>{P.clips.forEach(c=>{if(isVid(c))c.vol=1});live();toast("קול הסרטונים חזר")}]])};draw();musicSheet.draw=draw}
+
+/* ---------- ייצוא ---------- */
+function busy(t,n,btns){$("#busy").hidden=false;$("#busyT").textContent=t;$("#busyNote").textContent=n||"";$("#bar").hidden=false;busyP(0);const h=$("#busyBtns");h.innerHTML="";(btns||[]).forEach(([n2,f,pri])=>{const b=el("button","btn"+(pri?" pri":""),n2);b.onclick=f;h.appendChild(b)})}
+function busyP(p,n){$("#bar i").style.width=Math.round(clamp(p,0,1)*100)+"%";if(n!=null)$("#busyNote").textContent=n}
+function busyOff(){$("#busy").hidden=true}
+function exportSheet(){if(!P.clips.length)return;if(playing)pause();const b=sheet("⬇️ ייצוא הקליפ","הקליפ נבנה בתוך הטלפון ונשמר כקובץ MP4. איכות גבוהה לוקחת יותר זמן ויוצרת קובץ גדול יותר. בזמן הייצוא משאירים את האפליקציה פתוחה.");
+  let q=+(localStorage.getItem("klip.q")||1080);chipGrid(b,[[720,"HD 720 · מהיר"],[1080,"Full HD 1080 · איכותי"]],q,x=>{q=x;localStorage.setItem("klip.q",x)});
+  b.appendChild(el("div","row","אורך הקליפ: "+fmt(L.total)+" · "+P.clips.length+" קטעים"));
+  btnRow(b,[["🎬 התחל ייצוא",()=>{shSnap=null;closeSheet();doExport(q)},1]])}
+async function pickVideoCfg(w,h,br){if(typeof VideoEncoder==="undefined")return null;
+  for(const[codec,mx]of[["avc1.640033","avc"],["avc1.4d0033","avc"],["avc1.640028","avc"],["avc1.42002a","avc"],["avc1.42001f","avc"],["vp09.00.40.08","vp9"]])for(const hw of["prefer-hardware","no-preference"]){
+    const cfg={codec,width:w,height:h,bitrate:br,framerate:30,hardwareAcceleration:hw,latencyMode:"quality"};if(mx==="avc")cfg.avc={format:"avc"};
+    try{const r=await VideoEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx}}catch(e){}}return null}
+async function pickAudioCfg(){if(typeof AudioEncoder==="undefined")return null;for(const[codec,mx]of[["mp4a.40.2","aac"],["opus","opus"]]){const cfg={codec,sampleRate:48000,numberOfChannels:2,bitrate:160000};try{const r=await AudioEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx}}catch(e){}}return null}
+async function mixAudio(total,note){const vids=P.clips.map((c,i)=>({c,i})).filter(x=>isVid(x.c)&&x.c.vol>0);if(!P.tracks.length&&!vids.length)return null;
+  for(const{c}of vids){const m=media(c);if(m.abuf===undefined){note("קורא את הקול של הסרטונים…");try{const oc=new OfflineAudioContext(2,1,48000);m.abuf=await oc.decodeAudioData(await m.file.arrayBuffer())}catch(e){m.abuf=null}}}
+  const oc=new OfflineAudioContext(2,Math.ceil(total*48000),48000);scheduleMusic(oc,oc.destination,0,0,total);
+  for(const{c,i}of vids){const m=media(c);if(!m.abuf)continue;const src=oc.createBufferSource(),g=oc.createGain();src.buffer=m.abuf;src.playbackRate.value=c.speed;src.connect(g);g.connect(oc.destination);
+    const s=L.s[i],d=cdur(c),fi=Math.max(.03,i>0?L.T[i-1]:0),fo=Math.max(.03,L.T[i]||0);g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(c.vol,s+fi);g.gain.setValueAtTime(c.vol,Math.max(s+fi,s+d-fo));g.gain.linearRampToValueAtTime(0,s+d);
+    src.start(s,c.a,Math.max(.05,c.b-c.a))}
+  return await oc.startRendering()}
+let cancelExp=false;
+async function doExport(q){layout();const total=L.total,oa=outAspect(),fps=30;let w,h;if(oa>=1){h=q;w=Math.round(q*oa/2)*2}else{w=q;h=Math.round(q/oa/2)*2}
+  const vc=await pickVideoCfg(w,h,q>=1080?8e6:4.5e6);if(!vc){toast("המכשיר הזה לא תומך בייצוא וידאו. נסה לעדכן את האפליקציה או את Chrome",5000);return}
+  exporting=true;cancelExp=false;let lock=null;try{lock=await navigator.wakeLock.request("screen")}catch(e){}
+  busy("יוצר את הקליפ…","מכין את הקול…",[["ביטול",()=>{cancelExp=true}]]);const pw=cv.width,ph=cv.height;let blob=null,err=null;const t1=performance.now();
+  try{
+    const mixed=await mixAudio(total,n=>busyP(0,n));const acfg=mixed?await pickAudioCfg():null;
+    const target=new Mp4Muxer.ArrayBufferTarget();
+    const mux=new Mp4Muxer.Muxer({target,video:{codec:vc.mx,width:w,height:h,frameRate:fps},audio:acfg?{codec:acfg.mx,numberOfChannels:2,sampleRate:48000}:undefined,fastStart:"in-memory",firstTimestampBehavior:"offset"});
+    if(acfg){let ae=null;const enc=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:e=>ae=e});enc.configure(acfg.cfg);
+      const N=mixed.length,ch0=mixed.getChannelData(0),ch1=mixed.numberOfChannels>1?mixed.getChannelData(1):ch0,CH=9600;
+      for(let o=0;o<N;o+=CH){const n=Math.min(CH,N-o),data=new Float32Array(n*2);data.set(ch0.subarray(o,o+n),0);data.set(ch1.subarray(o,o+n),n);
+        const ad=new AudioData({format:"f32-planar",sampleRate:48000,numberOfFrames:n,numberOfChannels:2,timestamp:Math.round(o/48000*1e6),data});enc.encode(ad);ad.close();if(enc.encodeQueueSize>20)await sleep(5);if(ae)throw ae}
+      await enc.flush();enc.close()}
+    cv.width=w;cv.height=h;sizeTargets();
+    let ve=null;const enc=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>ve=e});enc.configure(vc.cfg);
+    const N=Math.max(1,Math.round(total*fps));
+    for(let f=0;f<N;f++){if(cancelExp)throw new Error("cancel");if(ve)throw ve;const t=Math.min(total-.001,f/fps);
+      await prepareExact(t);drawFrame(t);
+      const vf=new VideoFrame(cv,{timestamp:Math.round(f*1e6/fps),duration:Math.round(1e6/fps)});enc.encode(vf,{keyFrame:f%60===0});vf.close();
+      while(enc.encodeQueueSize>5)await sleep(4);
+      if(f%6===0){const el2=(performance.now()-t1)/1000,left=f>20?el2/(f+1)*(N-f):0;busyP(f/N,Math.round(f/N*100)+"%"+(left?" · נשארו בערך "+fmt(left):""));await sleep(0)}}
+    await enc.flush();enc.close();mux.finalize();blob=new Blob([target.buffer],{type:"video/mp4"})
+  }catch(e){err=e}
+  exporting=false;cv.width=pw;cv.height=ph;sizeTargets();try{lock&&lock.release()}catch(e){}redraw();
+  if(err){busyOff();if(err.message!=="cancel"){console.error(err);toast("הייצוא נכשל: "+(err.message||err),6000)}else toast("הייצוא בוטל");return}
+  const d=new Date(),name="klip-chacham-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+".mp4";
+  const save=()=>{const a=el("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()};
+  const share=async()=>{try{const f=new File([blob],name,{type:"video/mp4"});await navigator.share({files:[f]})}catch(e){if(e&&e.name!=="AbortError")save()}};
+  busy("🎉 הקליפ מוכן!",fmt(total)+" · "+(blob.size/1048576).toFixed(1)+" MB · "+w+"×"+h,[["📤 שתף",share,1],["💾 שמור שוב",save],["סגור",busyOff]]);$("#bar").hidden=true;window.__lastExport=blob;save()}
+
+/* ---------- חיבורים ---------- */
+let pickInto=false;
+function pickFiles(into,accept){pickInto=into;const p=$("#pick");p.accept=accept||"image/*,video/*,audio/*";p.value="";p.click()}
+$("#pick").onchange=async e=>{const f=[...e.target.files];if(!f.length)return;await addFiles(f,pickInto);if(pickInto&&!$("#sheet").hidden&&$("#shT").textContent.includes("מוזיקה")&&musicSheet.draw)musicSheet.draw()};
+$("#drop").onclick=()=>pickFiles(false);
+for(const ev of["dragover","dragenter"])addEventListener(ev,e=>{e.preventDefault();$("#drop").classList.add("over")});
+addEventListener("dragleave",()=>$("#drop").classList.remove("over"));
+addEventListener("drop",e=>{e.preventDefault();$("#drop").classList.remove("over");if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files,!$("#edit").hidden)});
+$("#go").onclick=()=>{const go=()=>{undo=[];redo=[];P.ratio=startRatio;autoBuild(false);sel=0;pos=0;show("edit");toast("הקליפ מוכן! אפשר לנגן, לשנות, ולייצא");play()};
+  if(P.clips.length){if(confirm("ליצור קליפ חדש מכל הקבצים? השינויים הידניים שעשית בקליפ הקודם יימחקו."))go()}else go()};
+$("#resume").onclick=()=>show("edit");
+$("#homeB").onclick=()=>show("start");
+$("#playB").onclick=()=>playing?pause():play();
+$("#expB").onclick=exportSheet;
+$("#musicBar").onclick=()=>openTool("music");
+$("#undoB").onclick=()=>{if(!undo.length)return;closeSheet();redo.push(snap());restore(undo.pop())};
+$("#redoB").onclick=()=>{if(!redo.length)return;closeSheet();undo.push(snap());restore(redo.pop())};
+const sk=$("#seek");sk.oninput=()=>{seeking=true;if(playing)pause();pos=sk.value/1000*L.total;redraw()};sk.onchange=()=>{seeking=false};
+cv.onclick=()=>playing?pause():play();
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&playing)pause()});
+/* כפתור "חזרה" באנדרואיד */
+window.__klipBack=()=>{if(!$("#sheet").hidden){closeSheet();return true}if(!$("#edit").hidden&&!exporting){show("start");return true}return false};
+/* קבצים ששותפו אל האפליקציה */
+window.__klipAddFiles=f=>addFiles(f,!$("#edit").hidden);
+
+(async function boot(){
+  try{initGL()}catch(e){alert("שגיאה בהפעלת הגרפיקה: "+e.message)}
+  renderStart();renderTools();updUndo();
+  try{const d=await db();const recs=await new Promise(ok=>{const out=[];const tx=d.transaction("files");const cur=tx.objectStore("files").openCursor();cur.onsuccess=()=>{const c=cur.result;if(c){out.push([c.key,c.value]);c.continue()}else ok(out)};cur.onerror=()=>ok(out)});
+    const pj=await idb("kv","readonly",s=>s.get("proj"));
+    if(recs.length){busy("טוען את הקליפ האחרון…","");let i=0;for(const[id,r]of recs){busyP(i++/recs.length);try{await importFile(new File([r.blob],r.name,{type:r.type,lastModified:r.date}),id,false)}catch(e){}}busyOff();
+      if(pj){try{const q=JSON.parse(pj);q.clips=q.clips.filter(c=>M.has(c.m));q.tracks=q.tracks.filter(t=>M.has(t.m));P=q;if(RATIOS[P.ratio])startRatio=P.ratio}catch(e){}}
+      renderStart();layout()}}catch(e){console.warn(e);busyOff()}
+})();
