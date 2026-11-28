@@ -121,6 +121,8 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
 .ic .i3{width:28px;height:28px;margin:0;vertical-align:0}
 .trk>span>.i3{width:40px;height:40px;vertical-align:middle}
 .q .i3{width:22px;height:22px;margin:0;vertical-align:-.35em}
+.th .snd{position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#000b;display:grid;place-items:center;padding:0}
+.th .snd .i3{width:17px;height:17px;margin:0;vertical-align:0}
 .th .x .i3{width:13px;height:13px;margin:0;vertical-align:-.15em}
 #eyeB{position:fixed;left:16px;bottom:calc(22px + env(safe-area-inset-bottom));z-index:30;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--a1),var(--a2));box-shadow:0 8px 24px #8b5cf688,0 3px 0 #0007,inset 0 2px 0 #fff4;animation:eyeIn .35s ease}
 #eyeB:active{transform:scale(.93)}
@@ -156,12 +158,13 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <div id="tipOri" class="tip" hidden></div>
   <div class="sec"><label>סגנון הקליפ</label><div class="chips" id="styleC"></div></div>
   <div class="sec"><label>צורת המסך</label><div class="chips" id="ratioC"></div></div>
-  <div class="sec" id="lenSec" hidden><label>אורך הסרטונים</label><div class="chips" id="lenC"></div></div>
+  <div class="sec" id="lenSec" hidden><label>אורך הסרטונים</label><div class="chips" id="lenC"></div>
+    <label style="margin-top:12px">קול הסרטונים</label><div class="chips" id="vmodeC"></div><div style="font-size:12.5px;color:var(--mut);margin-top:4px">אוטומטי: כשיש מוזיקה הסרטונים שקטים. אפשר גם ללחוץ על הרמקול שעל כל סרטון.</div></div>
   <button id="go" class="btn pri" disabled>🪄 קליף חכם · צור לי קליף</button>
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 עדכן עכשיו</button>
-  <div class="ver">גרסה 0.12.0 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.13.0 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
