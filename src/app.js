@@ -65,6 +65,16 @@ function newProject(){return{v:1,ratio:"auto",style:"happy",clips:[],tracks:[],o
 let sel=-1,playing=false,pos=0,t0=0,exporting=false;
 let L={s:[],T:[],total:0};
 
+/* ---------- אייקונים תלת־ממדיים במקום אימוג'י ---------- */
+const ICO={"➕":"add","🆕":"newclip","🎲":"dice","📐":"ratio","🎵":"music","📊":"viz","⏱️":"dur","⏱":"dur","✂️":"split","✂":"split","🔀":"trans","🖼️":"bg","🖼":"bg","🎚️":"adj","🎚":"adj","🔮":"filt","🪄":"fx","🎥":"mot","⏩":"speed","🔊":"vol","⟳":"rot","⇋":"flip","⧉":"dup","🗑️":"del","🗑":"del","⬇️":"export","🏠":"home","📁":"folder","💿":"libs","🔄":"update",
+ "🎬":"clapper","✨":"sparkles","📤":"share","💾":"save","🔇":"mute","✏️":"pencil","✏":"pencil","↩️":"back","↩":"back","💡":"bulb","🌐":"globe","⭐":"star","🎼":"clef","🌿":"leaf","🎉":"party","⚡":"bolt","🕯️":"candle","🕯":"candle","💖":"heart","💜":"heart","🧒":"bear","😂":"jack","📺":"tv","🍃":"leafnote","💥":"burst","🎻":"violin","📻":"radio","💧":"drop","🪞":"mirror","🎨":"palette","⛶":"expand","↶":"undo","↷":"redo","✕":"close","🎞️":"clapper","🎞":"clapper","⏪":"back"};
+const TXT_RE=/([▶◀↗↔⬆⬇⏺⏸↑])(?!\uFE0E)\uFE0F?/g;
+const ICO_RE=new RegExp("("+Object.keys(ICO).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")\uFE0F?","g");
+function iconize(root){if(root.nodeType===1){const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);const ts=[];while(tw.nextNode())ts.push(tw.currentNode);for(const n of ts){const p=n.parentNode;if(!p||p.nodeName==="SCRIPT"||p.nodeName==="STYLE")continue;TXT_RE.lastIndex=0;if(TXT_RE.test(n.nodeValue)){TXT_RE.lastIndex=0;const v=n.nodeValue.replace(TXT_RE,"$1\uFE0E");if(v!==n.nodeValue)n.nodeValue=v}}}const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>{const p=n.parentNode;if(!p||p.nodeName==="SCRIPT"||p.nodeName==="STYLE"||p.nodeName==="TITLE")return 2;ICO_RE.lastIndex=0;return ICO_RE.test(n.nodeValue)?1:2}});const list=[];while(w.nextNode())list.push(w.currentNode);
+  for(const n of list){const f=document.createDocumentFragment();let last=0;const t=n.nodeValue;ICO_RE.lastIndex=0;let m;
+    while((m=ICO_RE.exec(t))){if(m.index>last)f.appendChild(document.createTextNode(t.slice(last,m.index)));const im=document.createElement("img");im.className="i3";im.alt="";im.src="icons/"+ICO[m[1]]+".png";f.appendChild(im);last=m.index+m[0].length}
+    if(last<t.length)f.appendChild(document.createTextNode(t.slice(last)));n.parentNode.replaceChild(f,n)}}
+iconize(document.body);new MutationObserver(ms=>{for(const m of ms){if(m.type==="characterData"){if(m.target.parentNode)iconize(m.target.parentNode)}else for(const x of m.addedNodes){if(x.nodeType===1)iconize(x);else if(x.nodeType===3&&x.parentNode)iconize(x.parentNode)}}}).observe(document.body,{childList:true,subtree:true,characterData:true});
 /* ---------- שמירה בטלפון (IndexedDB) ---------- */
 let dbp=null;
 function db(){return dbp||(dbp=new Promise((ok,no)=>{const r=indexedDB.open("klip-chacham",1);r.onupgradeneeded=()=>{r.result.createObjectStore("files");r.result.createObjectStore("kv")};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}))}
@@ -573,12 +583,12 @@ addEventListener("resize",()=>{fitCanvas();redraw()});
 function renderTL(){const h=$("#tl");h.innerHTML="";P.clips.forEach((c,i)=>{const m=media(c),d=el("button","cl"+(i===sel?" sel":""));
     d.innerHTML='<img src="'+(m.thumb||"")+'"><span class="d">'+cdur(c).toFixed(1)+"</span>"+(m.kind==="video"?'<span class="v">🎞️</span>':"");
     d.onclick=()=>{sel=i;renderTL();renderTools();if(!(now()>=L.s[i]&&now()<L.s[i]+cdur(c)-(L.T[i]||0)))seek(L.s[i]+(i>0?L.T[i-1]:0)+.01)};h.appendChild(d);
-    if(i<P.clips.length-1){const t=TR.find(x=>x[0]===c.tr.t)||TR[0],b=el("button","trb"+(c.tr.t==="none"?" off":""),t[2]);b.title=t[1];b.onclick=()=>{sel=i;renderTL();renderTools();openTool("trans")};h.appendChild(b)}});
+    if(i<P.clips.length-1){const t=TR.find(x=>x[0]===c.tr.t)||TR[0],b=el("button","trb"+(c.tr.t==="none"?" off":""),'<img src="icons/tr/'+t[0]+'.jpg" alt="">');b.title=t[1];b.onclick=()=>{sel=i;renderTL();renderTools();openTool("trans")};h.appendChild(b)}});
   const a=el("button","addc","+");a.onclick=()=>pickFiles(true);h.appendChild(a);updTransport.c=-2;updTransport(now());
   const s=h.querySelector(".sel");if(s)s.scrollIntoView({block:"nearest",inline:"nearest"})}
 function renderMusicBar(){const n=P.tracks.length;$("#musicTx").textContent=n?(n===1?(M.get(P.tracks[0].m)||{}).name:n+" שירים")+" · "+fmt(musicLen()):"בלי מוזיקה · הקש כדי להוסיף שיר"}
 const TOOLS=[["add","➕","הוסף",1],["auto","🎲","סידור חכם",1],["ratio","📐","צורת מסך",1],["music","🎵","מוזיקה",1],["viz","📊","גלי קול",1],0,
-  ["dur","⏱️","אורך"],["split","✂️","פיצול"],["trans","🔀","מעבר"],["bg","🖼️","רקע וגודל"],["adj","🎚️","התאמה"],["filt","✨","פילטר"],["fx","🪄","אפקט"],["mot","🎥","תנועה"],["speed","⏩","מהירות"],["vol","🔊","עוצמה"],["rot","⟳","סיבוב"],["flip","⇋","היפוך"],["dup","⧉","שכפול"],["mvL","◀","הזז"],["mvR","▶","הזז"],["del","🗑️","מחיקה"]];
+  ["dur","⏱️","אורך"],["split","✂️","פיצול"],["trans","🔀","מעבר"],["bg","🖼️","רקע וגודל"],["adj","🎚️","התאמה"],["filt","🔮","פילטר"],["fx","🪄","אפקט"],["mot","🎥","תנועה"],["speed","⏩","מהירות"],["vol","🔊","עוצמה"],["rot","⟳","סיבוב"],["flip","⇋","היפוך"],["dup","⧉","שכפול"],["mvL","◀","הזז"],["mvR","▶","הזז"],["del","🗑️","מחיקה"]];
 function renderTools(){const h=$("#tools");h.innerHTML="";const c=P.clips[sel];for(const t of TOOLS){if(!t){h.appendChild(el("div","sepv"));continue}
     const b=el("button","tool"+(t[3]?" g":""),"<i>"+t[1]+"</i>"+t[2]);let off=!t[3]&&!c;
     if(c){const v=isVid(c);if(t[0]==="speed"||t[0]==="vol")off=!v;if(t[0]==="mvL")off=sel<=0;if(t[0]==="mvR")off=sel>=P.clips.length-1;if(t[0]==="trans")off=sel>=P.clips.length-1}
@@ -616,7 +626,7 @@ function openTool(k){const c=P.clips[sel],i=sel;
   if(k==="trans"){const b=sheet("🔀 המעבר לקטע הבא","בוחרים איך עוברים מהקטע הזה לקטע שאחריו. כל בחירה מתנגנת מיד כדי שתראה אותה.");
     slider(b,"משך המעבר",.2,2.5,.05,c.tr.d,x=>x.toFixed(2)+" שנ'",x=>{c.tr.d=x;live()});
     btnRow(b,[["⏱️ החל את המשך הזה על כל המעברים",()=>{P.clips.forEach(x=>{if(x.tr)x.tr.d=c.tr.d});live();renderTL();toast("משך המעבר הוחל על כל הקליפ")}]]);
-    TR.forEach(t=>t.lbl=t[2]+" "+t[1]);chipGroups(b,TR,4,c.tr.t,x=>{c.tr.t=x;live();renderTL();previewTrans(sel)});
+    TR.forEach(t=>t.lbl='<img class="trth" src="icons/tr/'+t[0]+'.jpg" alt="">'+t[1]);chipGroups(b,TR,4,c.tr.t,x=>{c.tr.t=x;live();renderTL();previewTrans(sel)});
     btnRow(b,[["החל על כל המעברים",()=>{P.clips.forEach(x=>x.tr={t:c.tr.t,d:c.tr.d});live();renderTL();toast("הוחל על כל הקליפ")}],["🎲 מעברים אקראיים לכולם",()=>{const st=STYLES[P.style];P.clips.forEach(x=>x.tr.t=st.set[Math.floor(Math.random()*st.set.length)]);live();renderTL()}]]);return}
   if(k==="bg"){const b=sheet("🖼️ רקע וגודל","כשהתמונה לא ממלאת את המסך (למשל תמונה לרוחב בקליפ לאורך), בוחרים מה יהיה מסביב: רקע מטושטש מאותה תמונה, שיקוף שממשיך אותה, צבע, או למלא את כל המסך.");
     const cur=c.fit==="fill"?"fill":c.bg;chipGrid(b,[["blur","💧 רקע מטושטש"],["mirror","🪞 שיקוף"],["color","🎨 צבע"],["fill","⛶ מילוי מסך"]],cur,x=>{c.fa=false;if(x==="fill")c.fit="fill";else{c.fit="fit";c.bg=x}live()});
@@ -683,7 +693,7 @@ function libRow(host,name,dur,getUrl,getFile,intoEditor,scr,onDel){const r=el("d
   r.append(pl,nm,el("small",null,dur?fmt(dur):""),ad);if(onDel){const rm=el("button","q","🗑️");rm.onclick=onDel;r.appendChild(rm)}host.appendChild(r)}
 const SOURCES=[
   {n:"יוטיוב – ספריית אודיו",i:"📺",u:"https://www.youtube.com/audiolibrary",d:"מוזיקה ואפקטים בחינם. צריך חשבון גוגל. חלק מהשירים דורשים קרדיט (מסומן שם)."},
-  {n:"Pixabay – מוזיקה",i:"🌿",u:"https://pixabay.com/music/",d:"מוזיקה בחינם, בלי הרשמה ובלי חובת קרדיט."},
+  {n:"Pixabay – מוזיקה",i:"🍃",u:"https://pixabay.com/music/",d:"מוזיקה בחינם, בלי הרשמה ובלי חובת קרדיט."},
   {n:"Pixabay – אפקטים קוליים",i:"💥",u:"https://pixabay.com/sound-effects/",d:"צלילים קצרים: בום, צחוק, שריקה ועוד. בלי חובת קרדיט."},
   {n:"Incompetech",i:"🎻",u:"https://incompetech.com/music/royalty-free/music.html",d:"אלפי מנגינות לפי סגנון ומצב רוח. חובה לתת קרדיט ליוצר."},
   {n:"Free Music Archive",i:"📻",u:"https://freemusicarchive.org/",d:"מאגר ענק של מוזיקה עצמאית. הרישיון שונה מכל שיר לשיר, צריך לבדוק."}];
@@ -701,7 +711,7 @@ function libSheet(intoEditor){libInto=intoEditor;const scr=!$("#edit").hidden;co
     for(const c of cats){head(c);for(const t of LIB.filter(x=>x.cat===c))libRow(host,t.n,t.dur,async()=>"music/"+t.id+".mp3",async()=>{const r=await fetch("music/"+t.id+".mp3");if(!r.ok)throw new Error("http");return new File([await r.blob()],t.n,{type:"audio/mpeg",lastModified:Date.now()})},intoEditor,scr,null)}return}
   head("🌐 מאגרים חינמיים");
   const hw=el("div","row");hw.style.cssText="font-size:13.5px;color:var(--mut);display:block;line-height:1.6";hw.innerHTML="1. בוחרים מאגר ופותחים אותו.<br>2. מורידים משם שיר לטלפון.<br>3. חוזרים לכאן, ללשונית ״⭐ הספרייה שלי״, ולוחצים ״הוסף שירים מהטלפון״.";host.appendChild(hw);
-  for(const x of SOURCES){const r=el("button","trk");r.style.cssText="width:100%;text-align:right;cursor:pointer";const ic=el("span",null,x.i);ic.style.cssText="font-size:28px;flex:none;width:44px;height:44px;border-radius:12px;background:var(--card);display:grid;place-items:center";
+  for(const x of SOURCES){const r=el("button","trk");r.style.cssText="width:100%;text-align:right;cursor:pointer";const ic=el("span",null,x.i);ic.style.cssText="flex:none;display:grid;place-items:center";
     const tx=el("span");tx.style.whiteSpace="normal";tx.innerHTML="<b></b><br><small></small>";tx.querySelector("b").textContent=x.n;tx.querySelector("small").textContent=x.d;r.append(ic,tx,el("b",null,"↗"));
     r.onclick=()=>window.open(x.u,"_blank","noopener");host.appendChild(r)}
   const nt=el("div","row");nt.style.cssText="font-size:12.5px;color:var(--mut);margin-top:8px";nt.textContent="המאגרים שייכים לאתרים חיצוניים. האחריות לבדוק את תנאי השימוש של כל שיר היא של המשתמש.";host.appendChild(nt)}
@@ -709,7 +719,7 @@ function musicSheet(){const b=sheet("🎵 מוזיקה","השירים מתנגנ
   const draw=()=>{b.innerHTML="";P.tracks.forEach((t,i)=>{const m=M.get(t.m),r=el("div","trk");const s=el("span");s.textContent=m?m.name:"?";r.appendChild(s);r.appendChild(el("small",null,fmt(t.b-t.a)+(m&&m.bpm?" · "+m.bpm+" BPM":"")));
       const up=el("button","q","↑"),rm=el("button","q","✕");up.disabled=!i;up.onclick=()=>{[P.tracks[i-1],P.tracks[i]]=[P.tracks[i],P.tracks[i-1]];live();draw()};rm.onclick=()=>{P.tracks.splice(i,1);live();draw()};r.append(up,rm);b.appendChild(r)});
     if(!P.tracks.length)b.appendChild(el("div","row","עדיין אין מוזיקה בקליפ."));
-    btnRow(b,[["🎼 ספריות המוזיקה",()=>libSheet(true),1],["➕ שיר משלי",()=>pickFiles(true,"audio/*")],["🎵 התאם את הקליפ למוזיקה",()=>{fitToMusic();changed(true);toast("אורך הקליפ והחיתוכים הותאמו למוזיקה")}]]);
+    btnRow(b,[["💿 ספריות המוזיקה",()=>libSheet(true),1],["➕ שיר משלי",()=>pickFiles(true,"audio/*")],["🎵 התאם את הקליפ למוזיקה",()=>{fitToMusic();changed(true);toast("אורך הקליפ והחיתוכים הותאמו למוזיקה")}]]);
     slider(b,"עוצמת מוזיקה",0,1,.01,P.opts.mvol,x=>Math.round(x*100)+"%",x=>{P.opts.mvol=x;live()});
     if(P.tracks.length>1)slider(b,"מעבר בין שירים",0,6,.1,P.opts.xf,fmtS,x=>{P.opts.xf=x;live()});
     if(P.clips.some(isVid))btnRow(b,[["🔇 השתק את כל הסרטונים",()=>{P.clips.forEach(c=>{if(isVid(c))c.vol=0});live();toast("הסרטונים הושתקו")}],["🔊 השמע את קול הסרטונים",()=>{P.clips.forEach(c=>{if(isVid(c))c.vol=1});live();toast("קול הסרטונים חזר")}]])};draw();musicSheet.draw=draw}
