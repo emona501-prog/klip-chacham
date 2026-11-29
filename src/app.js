@@ -173,6 +173,17 @@ function autoBuild(keepOrder){
   let last="";P.clips.forEach((c,i)=>{let t;do{t=st.set[Math.floor(Math.random()*st.set.length)]}while(t===last&&st.set.length>2);last=t;c.tr={t,d:st.T};c.vol=isVid(c)?defVol(media(c)):1;c.fx=(st.fx&&st.fx.length&&Math.random()<st.fxp)?st.fx[Math.floor(Math.random()*st.fx.length)]:"none";c.fxs=1;c.fxi=1});
   if(P.clips.length>1&&st.end){const z=P.clips[P.clips.length-1];if(z.fx==="none")z.fx=st.end}if(P.clips.length&&P.clips[0].fx==="none")P.clips[0].fx="fadeIn";
   fitToMusic(st)}
+/* ממלא את כל אורך השיר: הקטעים חוזרים על עצמם לפי הסדר עד שהשיר נגמר, והאחרון מתקצר בדיוק לסוף */
+function fillToMusic(){layout();const ML=musicLen();if(ML<=0||!P.clips.length)return 0;
+  P.clips=P.clips.filter(c=>!c.rep);layout();if(L.total>=ML-.05)return 0;
+  const base=P.clips.slice();let k=0,added=0;
+  while(L.total<ML-.05&&added<600){const c=JSON.parse(JSON.stringify(base[k++%base.length]));c.id=uid();c.rep=1;P.clips.push(c);added++;layout()}
+  // הקטע האחרון נגמר יחד עם השיר
+  for(let g=0;g<3;g++){const over=L.total-ML;if(over<=.02)break;const z=P.clips[P.clips.length-1];
+    if(cdur(z)-over>=.8){if(isVid(z))z.b-=over*z.speed;else z.dur-=over}
+    else if(z.rep&&P.clips.length>1){P.clips.pop();added--}else break;
+    layout()}
+  return added}
 function musicLen(){const X=xf();let s=0;P.tracks.forEach(t=>s+=t.b-t.a);return Math.max(0,s-X*Math.max(0,P.tracks.length-1))}
 function xf(){let mn=1e9;P.tracks.forEach(t=>mn=Math.min(mn,t.b-t.a));return P.tracks.length>1?Math.max(0,Math.min(P.opts.xf,mn/3)):0}
 function fitToMusic(st,noStretch){st=st||STYLES[P.style]||STYLES.happy;layout();
@@ -687,7 +698,8 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
   if(k==="auto"){const b=sheet("🎲 סידור חכם מחדש","האפליקציה בוחרת מחדש אורכים, מעברים ותנועה לפי הסגנון, ומתאימה את החיתוכים לקצב המוזיקה. סדר הקטעים שלך נשמר.");
     chipGrid(b,Object.entries(STYLES).map(([k2,s])=>[k2,s.n]),P.style,x=>{P.style=x});
     if(P.clips.some(isVid))chipGrid(b,[["short","✂️ סרטונים מקוצרים"],["full","🎬 סרטונים מלאים"]],P.opts.full?"full":"short",x=>{P.opts.full=x==="full"});
-    btnRow(b,[["✨ סדר לי מחדש",()=>{autoBuild(true);changed(true);toast("סודר מחדש");pos=0;play()},1],["🎵 רק התאם לקצב המוזיקה",()=>{fitToMusic();changed(true);toast("החיתוכים הותאמו לקצב")}]]);return}
+    btnRow(b,[["✨ סדר לי מחדש",()=>{autoBuild(true);changed(true);toast("סודר מחדש");pos=0;play()},1],["🎵 רק התאם לקצב המוזיקה",()=>{fitToMusic();changed(true);toast("החיתוכים הותאמו לקצב")}]]);
+    if(P.tracks.length)btnRow(b,[["🔁 מלא עד סוף השיר",()=>{pushUndo();const n=fillToMusic();changed(true);toast(n?"הקטעים חוזרים עד סוף השיר ("+fmt(L.total)+")":"הקליפ כבר באורך השיר")}]]);return}
   if(k==="viz"){if(!P.tracks.length){toast("גלי הקול נעים לפי המוזיקה. קודם מוסיפים שיר או מנגינה",4000);return musicSheet()}
     const z=VZ(),b=sheet("📊 גלי קול","גלי קול שנעים לפי קצב המוזיקה ומופיעים על כל הקליפ. בוחרים צורה וצבע, וגוררים אותם באצבע על התמונה למקום שרוצים.");vizEdit=true;cv.style.touchAction="none";
     const go=()=>{live();if(!playing&&z.type!=="none")play()};
@@ -796,7 +808,7 @@ async function pickVideoCfg(w,h,br){if(typeof VideoEncoder==="undefined")return 
   for(const[codec,mx]of[["avc1.640033","avc"],["avc1.4d0033","avc"],["avc1.640028","avc"],["avc1.42002a","avc"],["avc1.42001f","avc"],["vp09.00.40.08","vp9"]])for(const hw of["prefer-hardware","no-preference"]){
     const cfg={codec,width:w,height:h,bitrate:br,framerate:30,hardwareAcceleration:hw,latencyMode:"quality"};if(mx==="avc")cfg.avc={format:"avc"};
     try{const r=await VideoEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx}}catch(e){}}return null}
-async function pickAudioCfg(){if(typeof AudioEncoder==="undefined")return null;for(const[codec,mx,sr]of[["mp4a.40.2","aac",48000],["mp4a.40.2","aac",44100]].concat(isApple&&recMime()?[]:[["opus","opus",48000]])){const cfg={codec,sampleRate:sr,numberOfChannels:2,bitrate:160000};try{const r=await AudioEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx,sr}}catch(e){}}return null}
+async function pickAudioCfg(){if(typeof AudioEncoder==="undefined")return null;for(const[codec,mx,sr]of[["mp4a.40.2","aac",48000],["mp4a.40.2","aac",44100]].concat(isApple&&recMime()?[]:[["opus","opus",48000]]))for(const br of(mx==="opus"?[256000,192000,160000]:[320000,256000,192000,160000])){const cfg={codec,sampleRate:sr,numberOfChannels:2,bitrate:br};try{const r=await AudioEncoder.isConfigSupported(cfg);if(r&&r.supported)return{cfg,mx,sr}}catch(e){}}return null}
 async function mixAudio(total,note,SR){SR=SR||48000;const vids=P.clips.map((c,i)=>({c,i})).filter(x=>isVid(x.c)&&effV(x.c)>0);if(!P.tracks.length&&!vids.length)return null;
   for(const{c}of vids){const m=media(c);if(m.abuf===undefined){note("קורא את הקול של הסרטונים…");await vAudio(m)}}
   const oc=new OfflineAudioContext(2,Math.ceil(total*SR),SR);scheduleMusic(oc,oc.destination,0,0,total);
@@ -876,7 +888,7 @@ async function doExport(q){layout();const total=L.total,oa=outAspect(),fps=30;le
   const d=new Date(),name="klip-chacham-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+".mp4";
   const save=()=>{const a=el("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()};
   const share=async()=>{try{const f=new File([blob],name,{type:"video/mp4"});await navigator.share({files:[f]})}catch(e){if(e&&e.name!=="AbortError")save()}};
-  busy("🎉 הקליפ מוכן!",fmt(total)+" · "+(blob.size/1048576).toFixed(1)+" MB · "+w+"×"+h,[["📤 שתף",share,1],["💾 שמור שוב",save],["סגור",busyOff]]);$("#bar").hidden=true;window.__lastExport=blob;save()}
+  busy("🎉 הקליפ מוכן!",fmt(total)+" · "+(blob.size/1048576).toFixed(1)+" MB · "+w+"×"+h,[["📤 שתף ליוטיוב, לוואטסאפ ועוד",share,1],["💾 שמור שוב",save],["סגור",busyOff]]);$("#bar").hidden=true;window.__lastExport=blob;save()}
 
 /* ---------- סידור התמונות והסרטונים בגרירה (לחיצה ארוכה ואז גרירה) ---------- */
 {const g=$("#grid");let st=null,dg=null,tm=0;
@@ -899,6 +911,8 @@ function smartSheet(){curOpen={id:"smart",f:()=>smartSheet()};const vis=[...M.va
   h("1. איזה סגנון?");chipGrid(b,Object.entries(STYLES).map(([k,s])=>[k,s.n]),P.style,x=>{P.style=x});
   if(hasVid){h("2. הסרטונים");chipGrid(b,[["short","✂️ מקוצר חכם"],["full","🎬 מלא, באורך המקורי"]],P.opts.full?"full":"short",x=>{P.opts.full=x==="full"})}
   if(hasVid){h("3. הקול של הסרטונים");chipGrid(b,[["auto","🎵 אוטומטי + רגעי דיבור"],["on","🔊 עם קול"],["off","🔇 בלי קול"]],P.opts.vmode||"auto",x=>{P.opts.vmode=x;P.vm={}});const t=el("div","row");t.style.cssText="font-size:12.5px;color:var(--mut);margin-top:-2px";t.textContent="אוטומטי: המוזיקה מתנגנת, ומדי פעם, כשמדברים בסרטון, היא יורדת כדי לשמוע אותו וחוזרת. אחר כך אפשר לשנות במיקסר.";b.appendChild(t)}
+  if(own){h("אורך הקליפ");chipGrid(b,[["fill","🔁 כל אורך השיר"],["vis","✂️ לפי התמונות והסרטונים"]],P.opts.fill?"fill":"vis",x=>{P.opts.fill=x==="fill"});
+    const t=el("div","row");t.style.cssText="font-size:12.5px;color:var(--mut);margin-top:-2px";t.textContent="כל אורך השיר: הסרטון או התמונות חוזרים על עצמם עד שהשיר נגמר.";b.appendChild(t)}
   const mi=el("div","row");mi.style.cssText="font-size:13.5px;color:var(--mut)";mi.textContent=own?"🎵 ישתמש בשיר שהעלית":"🎵 תיבחר לבד מנגינה מתאימה לסגנון מהספרייה";b.appendChild(mi);
   h((hasVid?"4":"2")+". מה בא לך? (לא חובה)");const ta=el("textarea");ta.rows=2;ta.placeholder="כתוב כמה מילים, למשל: טראנס מהיר עם פמפום";ta.value=P.prompt||"";ta.style.cssText="width:100%;box-sizing:border-box;border-radius:12px;padding:10px;font:inherit;font-size:15px;background:var(--card,#1d1830);color:inherit;border:1px solid #ffffff30;resize:vertical";ta.oninput=()=>{P.prompt=ta.value;hint()};b.appendChild(ta);
   const sg=el("div","row");sg.style.flexWrap="wrap";for(const x of PROMPT_EX){const c=el("button","chip",x);c.style.fontSize="13px";c.onclick=()=>{ta.value=x;P.prompt=x;hint()};sg.appendChild(c)}b.appendChild(sg);
@@ -913,7 +927,7 @@ async function smartCreate(){if(P.clips.length&&!confirm("ליצור קליף ח
     try{const r=await fetch("music/"+t.id+".mp3");if(!r.ok)throw 0;const m=await importFile(new File([await r.blob()],t.n,{type:"audio/mpeg",lastModified:Date.now()}),null,true);P.autoTune=m.id}
     catch(e){toast("לא הצלחתי להוריד מנגינה, הקליף נבנה בלי מוזיקה",4000)}busyOff()}
   if((P.opts.vmode||"auto")==="auto"&&[...M.values()].some(m=>m.kind==="video"&&m.abuf===undefined)){busy("מקשיב לסרטונים…","מחפש רגעים שמדברים בהם");await scanTalk(n=>busyP(0,n));busyOff()}
-  undo=[];redo=[];P.ratio=startRatio;autoBuild(false);const sum=smartRefine(P.style,prm);sel=0;pos=0;show("edit");saveSoon();smartSummary(sum)}
+  undo=[];redo=[];P.ratio=startRatio;autoBuild(false);const sum=smartRefine(P.style,prm);if(P.opts.fill&&P.tracks.length){const n=fillToMusic();layout();if(n)setTimeout(()=>toast("הקטעים חוזרים "+"עד סוף השיר ("+fmt(L.total)+")",4500),1200)}sel=0;pos=0;show("edit");saveSoon();smartSummary(sum)}
 /* ---------- רגעי דיבור: המוזיקה יורדת ושומעים את הסרטון ---------- */
 const duckLv=()=>P.opts.duck==null?.12:P.opts.duck;
 function duckPlan(){const out=[];if(!P.clips.length)return out;P.clips.forEach((c,i)=>{if(c.duck&&isVid(c)&&effV(c)>0){const s=L.s[i]+(i>0?L.T[i-1]*.4:0),e=L.s[i]+cdur(c)-(L.T[i]||0)*.4;if(e-s>.8){const z=out[out.length-1];if(z&&s-z[1]<1.2)z[1]=e;else out.push([s,e])}}});return out}
@@ -1141,6 +1155,20 @@ $("#updB").onclick=async()=>{const b=$("#updB"),cur=verOf(document.documentEleme
     if(v&&newer(v,cur)){b.textContent="⬇️ יש גרסה חדשה "+v+" · לחץ לעדכון";b.classList.add("pri");b.disabled=false;b.onclick=()=>{location.replace(location.pathname+"?v="+v)}}
     else{toast("האפליקציה מעודכנת · גרסה "+cur);b.textContent=t0;b.disabled=false}}
   catch(e){toast("אין חיבור. נסה שוב כשיש אינטרנט");b.textContent=t0;b.disabled=false}};
+async function checkInbox(){
+  if(!("caches" in window))return;let c,keys;try{c=await caches.open("klip-inbox");keys=await c.keys()}catch(e){return}
+  if(!keys.length)return;const files=[];
+  for(const k of keys){try{const r=await c.match(k);if(r){const b=await r.blob();let n="";try{n=decodeURIComponent(r.headers.get("x-name")||"")}catch(e){}
+      files.push(new File([b],n||"song",{type:r.headers.get("content-type")||b.type||"",lastModified:Date.now()}))}}catch(e){}await c.delete(k)}
+  try{history.replaceState(history.state,"",location.pathname)}catch(e){}
+  if(!files.some(kindOf))return;
+  if(M.size||P.clips.length)await newClip();
+  const got=await addFiles(files,false);if(!got.length)return;
+  if(got.some(m=>m.kind==="audio")){P.opts.fill=true;P.opts.full=true;P.opts.vmode="off";saveSoon();renderStart();
+    if(!got.some(m=>m.kind!=="audio"))toast("השיר נכנס 🎵 עכשיו מוסיפים סרטון או תמונות, ולוחצים על יצירת הקליף",7000)}
+  show("start")}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!exporting)checkInbox()});
+if("serviceWorker" in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
 (async function boot(){
   try{if(!localStorage.getItem("klip.intro"))showIntro(false)}catch(e){}
   try{initGL()}catch(e){alert("שגיאה בהפעלת הגרפיקה: "+e.message)}
@@ -1154,4 +1182,5 @@ $("#updB").onclick=async()=>{const b=$("#updB"),cur=verOf(document.documentEleme
       PIDX.unshift({id,name:pname(),upd:Date.now(),n:orph.length,thumb:""});await idb("kv","readwrite",s=>{if(old)s.put(old,"proj:"+id);s.delete("proj");s.put(JSON.stringify(PIDX),"projects");s.put(id,"cur")});cur=id}
     if(cur&&PIDX.find(x=>x.id===cur))await loadProject(cur);else{PID=uid();renderStart()}
   }catch(e){console.warn(e);busyOff();if(!PID)PID=uid()}
+  try{await checkInbox()}catch(e){console.warn(e)}
 })();
