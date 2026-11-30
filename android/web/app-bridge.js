@@ -8,10 +8,11 @@
     none:"האפליקציה מעודכנת · גרסה ",off:"אין חיבור. נסה שוב כשיש אינטרנט"};
 
   /* a file made in the app goes to the phone in pieces, then into the gallery or to the share menu */
-  function send(blob,name,mode){
+  function send(blob,name,mode,onP){
     var id=A.saveBegin(name,blob.type||"");if(!id)return Promise.reject(new Error("begin"));
     var CH=1536*1024,o=0;
     function next(){
+      if(onP)try{onP(Math.min(1,o/Math.max(1,blob.size)))}catch(e){}
       if(o>=blob.size)return Promise.resolve(A.saveEnd(id,mode));
       var part=blob.slice(o,o+CH);o+=CH;
       return new Promise(function(ok,no){var r=new FileReader();r.onload=function(){var s=String(r.result),i=s.indexOf(",");ok(i>=0?s.slice(i+1):"")};r.onerror=function(){no(r.error)};r.readAsDataURL(part)})

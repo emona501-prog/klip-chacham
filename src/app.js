@@ -1010,8 +1010,13 @@ async function doExport(q){layout();const total=L.total,oa=outAspect(),fps=30;le
   exporting=false;gcDec(new Set());cv.width=pw;cv.height=ph;sizeTargets();try{lock&&lock.release()}catch(e){}redraw();
   if(err){busyOff();if(err.message!=="cancel"){console.error(err);toast("הייצוא נכשל: "+(err.message||err),6000)}else toast("הייצוא בוטל");return}
   const d=new Date(),name="klip-chacham-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+".mp4";
-  const save=()=>{const a=el("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()};
-  const share=async()=>{try{const f=new File([blob],name,{type:"video/mp4"});await navigator.share({files:[f]})}catch(e){if(e&&e.name!=="AbortError")save()}};
+  // באפליקציית האנדרואיד: הקובץ עובר לטלפון פעם אחת (עם אחוזים), נשמר בגלריה, והשיתוף משתמש באותו קובץ שמור
+  let savedP=null;
+  const save=()=>{if(window.__appSave){if(save.busy)return savedP;save.busy=true;const bn=$("#busyNote"),t0=bn.textContent;
+      savedP=window.__appSave(blob,name,"save",p=>{bn.textContent="שומר בגלריה… "+Math.round(p*100)+"%"}).then(n=>{if(!n)throw 0;bn.textContent=t0;toast("הקליפ נשמר בגלריה 🎬",4000);return true}).catch(()=>{bn.textContent=t0;toast("השמירה לא הצליחה. בדוק שיש מספיק מקום פנוי בטלפון",7000);return false}).finally(()=>{save.busy=false});return savedP}
+    const a=el("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()};
+  const share=async()=>{if(window.KlipApp&&KlipApp.shareSaved&&window.__appSave){if(save.busy)toast("רגע, הקליפ עוד נשמר בגלריה… השיתוף ייפתח מיד בסיום",5000);const ok=await(savedP||save());if(ok&&KlipApp.shareSaved())return;if(!ok)return}
+    try{const f=new File([blob],name,{type:"video/mp4"});await navigator.share({files:[f]})}catch(e){if(e&&e.name!=="AbortError")save()}};
   busy("🎉 הקליפ מוכן!",fmt(total)+" · "+(blob.size/1048576).toFixed(1)+" MB · "+w+"×"+h+" · נוצר ב־"+fmt((performance.now()-t1)/1000),[["📤 שתף ליוטיוב, לוואטסאפ ועוד",share,1],["💾 שמור שוב",save],["סגור",busyOff]]);$("#bar").hidden=true;window.__lastExport=blob;save()}
 
 /* ---------- סידור התמונות והסרטונים בגרירה (לחיצה ארוכה ואז גרירה) ---------- */

@@ -82,6 +82,9 @@ public class MainActivity extends Activity {
     private int sinkSeq = 0;
 
     static class Sink { String name, mime; File file; OutputStream out; }
+    /** the last file saved to the phone: "share" sends this same file, with no second copy */
+    private volatile Uri lastUri;
+    private volatile String lastMime;
 
     // ------------------------------------------------------------------ start
     @Override
@@ -467,6 +470,7 @@ public class MainActivity extends Activity {
                     Intent i = new Intent(Intent.ACTION_SEND);
                     i.setType(s.mime);
                     i.putExtra(Intent.EXTRA_STREAM, uri);
+                    i.setClipData(ClipData.newRawUri("", uri));
                     i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     Intent ch = Intent.createChooser(i, null);
                     ch.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -480,6 +484,22 @@ public class MainActivity extends Activity {
                 s.file.delete();
                 return "";
             }
+        }
+
+        /** opens the share window (YouTube, WhatsApp…) with the file that was just saved to the gallery */
+        @JavascriptInterface
+        public boolean shareSaved() {
+            final Uri u = lastUri;
+            if (u == null) return false;
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType(lastMime == null ? "video/mp4" : lastMime);
+            i.putExtra(Intent.EXTRA_STREAM, u);
+            i.setClipData(ClipData.newRawUri("", u));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent ch = Intent.createChooser(i, null);
+            ch.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            ui.post(() -> { try { startActivity(ch); } catch (Exception e) { } });
+            return true;
         }
 
         @JavascriptInterface
@@ -532,6 +552,7 @@ public class MainActivity extends Activity {
     /** into the phone's "Downloads" folder, where the gallery, WhatsApp and the file manager see it */
     @SuppressWarnings("deprecation")
     private String toDownloads(Sink s) throws IOException {
+        lastUri = null;
         if (Build.VERSION.SDK_INT >= 29) {
             ContentResolver cr = getContentResolver();
             ContentValues v = new ContentValues();
@@ -550,6 +571,7 @@ public class MainActivity extends Activity {
             ContentValues done = new ContentValues();
             done.put(MediaStore.MediaColumns.IS_PENDING, 0);
             cr.update(item, done, null, null);
+            lastUri = item; lastMime = s.mime;
             String name = s.name;
             try (Cursor c = cr.query(item, new String[] { MediaStore.MediaColumns.DISPLAY_NAME }, null, null, null)) {
                 if (c != null && c.moveToFirst()) name = c.getString(0);
