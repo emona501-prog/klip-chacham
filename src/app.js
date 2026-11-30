@@ -711,6 +711,12 @@ async function delProject(id,msg){if(!confirm(msg||"למחוק את הקליפ �
   if(id===PID){const st=P.style;unload();PID=uid();P=newProject();P.style=st;layout();await idb("kv","readwrite",s=>s.put(PID,"cur"))}renderStart();toast("הקליפ נמחק")}
 async function renameProject(id){const e=PIDX.find(x=>x.id===id);if(!e)return;const n=prompt("שם הקליפ:",e.name);if(!n||!n.trim())return;e.name=n.trim().slice(0,40);if(id===PID)P.name=e.name;
   await idb("kv","readwrite",s=>{s.put(JSON.stringify(PIDX),"projects");if(id===PID)s.put(JSON.stringify(P),"proj:"+PID)});renderStart()}
+/* קליף שכבר יוצא ונשמר בגלריה (באפליקציית האנדרואיד): אפשר לשתף אותו שוב בלי לייצא, או לפתוח אותו בסטודיו חכם */
+const STUDIO_PKG="com.chaiapps.studio",STUDIO_APK="https://github.com/emona501-prog/studio-chacham/releases/latest/download/studio-chacham.apk";
+const canShareEx=()=>!!(window.KlipApp&&KlipApp.shareUri);
+function shareExported(ex,pkg){const A=window.KlipApp;if(!canShareEx()||!ex||!ex.u)return false;
+  if(pkg&&A.hasApp&&!A.hasApp(pkg)){if(confirm("כדי לפתוח את הקליף בסטודיו חכם (כיווץ, קריוקי, שינוי טון ועוד) צריך להתקין פעם אחת את אפליקציית סטודיו חכם.\n\nלהוריד אותה עכשיו?"))A.openUrl(STUDIO_APK);return true}
+  if(!A.shareUri(ex.u,"video/mp4",pkg||"")){toast("הקובץ כבר לא נמצא בגלריה. פותחים את הקליף ומייצאים אותו שוב",6000);return false}return true}
 function renderProjects(){const cur=PIDX.find(x=>x.id===PID);$("#projB").textContent="📁 הקליפים שלי"+(PIDX.length?" ("+PIDX.length+")":"");
   const box=$("#projBox");box.innerHTML="";if(!PIDX.length){box.appendChild(el("div","row","עדיין אין קליפים שמורים. כל קליפ שתיצור יישמר כאן לבד."));return}
   for(const e of[...PIDX].sort((a,b)=>(b.upd||0)-(a.upd||0))){const r=el("div","trk"),im=el("img"),nm=el("span"),d=new Date(e.upd||Date.now());
@@ -718,7 +724,9 @@ function renderProjects(){const cur=PIDX.find(x=>x.id===PID);$("#projB").textCon
     nm.innerHTML="<b></b><br><small></small>";nm.querySelector("b").textContent=e.name+(e.id===PID?" · פתוח עכשיו":"");nm.querySelector("small").textContent=(e.n||0)+" קבצים"+(e.dur?" · "+fmt(e.dur):"")+" · "+d.getDate()+"/"+(d.getMonth()+1);
     nm.style.whiteSpace="normal";if(e.id===PID)r.style.outline="2px solid var(--a2)";
     const ed=el("button","q","✏️"),rm=el("button","q","🗑️");ed.onclick=ev=>{ev.stopPropagation();renameProject(e.id)};rm.onclick=ev=>{ev.stopPropagation();delProject(e.id)};
-    r.onclick=()=>{if(e.id!==PID)loadProject(e.id).then(()=>{$("#projBox").hidden=true;toast("נפתח: "+e.name)})};r.style.cursor="pointer";r.append(im,nm,ed,rm);box.appendChild(r)}}
+    r.onclick=()=>{if(e.id!==PID)loadProject(e.id).then(()=>{$("#projBox").hidden=true;toast("נפתח: "+e.name)})};r.style.cursor="pointer";r.append(im,nm,ed,rm);box.appendChild(r);
+    if(e.ex&&canShareEx()){const x=el("div","row exrow");const s1=el("button","btn sm pri","📤 שתף את הקליף המוכן"),s2=el("button","btn sm","🎚️ פתח בסטודיו חכם");
+      s1.onclick=()=>shareExported(e.ex);s2.onclick=()=>shareExported(e.ex,STUDIO_PKG);x.append(s1,s2);box.appendChild(x)}}}
 $("#projB").onclick=()=>{const b=$("#projBox");b.hidden=!b.hidden;if(!b.hidden)navGuard();if(!b.hidden)saveNow().then(renderProjects)};
 $("#newB").onclick=()=>{if(!M.size){toast("זה כבר קליפ חדש וריק. בחר קבצים כדי להתחיל");return}newClip()};
 $("#clearB").onclick=()=>{if(!M.size&&!P.clips.length)return;if(PIDX.find(x=>x.id===PID))delProject(PID,"למחוק את הקליפ הפתוח עם כל התמונות, הסרטונים והשירים שלו? שאר הקליפים השמורים לא ייפגעו. אי אפשר לבטל את זה.");else{if(confirm("לנקות את כל הקבצים שבחרת?")){filesOf(PID).then(r=>idb("files","readwrite",s=>{for(const[k]of r)s.delete(k)}));const st=P.style;unload();P=newProject();P.style=st;renderStart()}}};
@@ -1011,13 +1019,14 @@ async function doExport(q){layout();const total=L.total,oa=outAspect(),fps=30;le
   if(err){busyOff();if(err.message!=="cancel"){console.error(err);toast("הייצוא נכשל: "+(err.message||err),6000)}else toast("הייצוא בוטל");return}
   const d=new Date(),name="klip-chacham-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+".mp4";
   // באפליקציית האנדרואיד: הקובץ עובר לטלפון פעם אחת (עם אחוזים), נשמר בגלריה, והשיתוף משתמש באותו קובץ שמור
-  let savedP=null;
+  let savedP=null,ex=null;
   const save=()=>{if(window.__appSave){if(save.busy)return savedP;save.busy=true;const bn=$("#busyNote"),t0=bn.textContent;
-      savedP=window.__appSave(blob,name,"save",p=>{bn.textContent="שומר בגלריה… "+Math.round(p*100)+"%"}).then(n=>{if(!n)throw 0;bn.textContent=t0;toast("הקליפ נשמר בגלריה 🎬",4000);return true}).catch(()=>{bn.textContent=t0;toast("השמירה לא הצליחה. בדוק שיש מספיק מקום פנוי בטלפון",7000);return false}).finally(()=>{save.busy=false});return savedP}
+      savedP=window.__appSave(blob,name,"save",p=>{bn.textContent="שומר בגלריה… "+Math.round(p*100)+"%"}).then(async n=>{if(!n)throw 0;bn.textContent=t0;toast("הקליפ נשמר בגלריה 🎬",4000);
+        try{const u=KlipApp.lastSaved?KlipApp.lastSaved():"";if(u){ex={u,name:n,size:blob.size,t:Date.now()};await saveNow();const e=PIDX.find(x=>x.id===PID);if(e){e.ex=ex;await idb("kv","readwrite",s=>s.put(JSON.stringify(PIDX),"projects"));renderProjects()}}}catch(e){}return true}).catch(()=>{bn.textContent=t0;toast("השמירה לא הצליחה. בדוק שיש מספיק מקום פנוי בטלפון",7000);return false}).finally(()=>{save.busy=false});return savedP}
     const a=el("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()};
-  const share=async()=>{if(window.KlipApp&&KlipApp.shareSaved&&window.__appSave){if(save.busy)toast("רגע, הקליפ עוד נשמר בגלריה… השיתוף ייפתח מיד בסיום",5000);const ok=await(savedP||save());if(ok&&KlipApp.shareSaved())return;if(!ok)return}
+  const share=async()=>{if(window.KlipApp&&KlipApp.shareSaved&&window.__appSave){if(save.busy)toast("רגע, הקליפ עוד נשמר בגלריה… השיתוף ייפתח מיד בסיום",5000);const ok=await(savedP||save());if(!ok)return;if(ex?shareExported(ex):KlipApp.shareSaved())return}
     try{const f=new File([blob],name,{type:"video/mp4"});await navigator.share({files:[f]})}catch(e){if(e&&e.name!=="AbortError")save()}};
-  busy("🎉 הקליפ מוכן!",fmt(total)+" · "+(blob.size/1048576).toFixed(1)+" MB · "+w+"×"+h+" · נוצר ב־"+fmt((performance.now()-t1)/1000),[["📤 שתף ליוטיוב, לוואטסאפ ועוד",share,1],["💾 שמור שוב",save],["סגור",busyOff]]);$("#bar").hidden=true;window.__lastExport=blob;save()}
+  busy("🎉 הקליפ מוכן!",fmt(total)+" · "+(blob.size/1048576).toFixed(1)+" MB · "+w+"×"+h+" · נוצר ב־"+fmt((performance.now()-t1)/1000),[["📤 שתף ליוטיוב, לוואטסאפ ועוד",share,1],...(canShareEx()?[["🎚️ פתח בסטודיו חכם · כיווץ, קריוקי ועוד",async()=>{if(save.busy)toast("רגע, הקליפ עוד נשמר בגלריה…",4000);const ok=await(savedP||save());if(ok&&ex)shareExported(ex,STUDIO_PKG)}]]:[]),["💾 שמור שוב",save],["סגור",busyOff]]);$("#bar").hidden=true;window.__lastExport=blob;save()}
 
 /* ---------- סידור התמונות והסרטונים בגרירה (לחיצה ארוכה ואז גרירה) ---------- */
 {const g=$("#grid");let st=null,dg=null,tm=0;

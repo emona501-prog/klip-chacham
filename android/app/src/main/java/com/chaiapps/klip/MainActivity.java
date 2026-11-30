@@ -486,6 +486,44 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** is another of our apps installed on this phone? */
+        @JavascriptInterface
+        public boolean hasApp(String pkg) {
+            try { getPackageManager().getPackageInfo(pkg, 0); return true; } catch (Exception e) { return false; }
+        }
+
+        /** the address (in the gallery) of the file that was saved last, so the page can share it again another day */
+        @JavascriptInterface
+        public String lastSaved() { Uri u = lastUri; return u == null ? "" : u.toString(); }
+
+        /** shares a file that is already in the gallery: the usual share window, or straight into one of our apps. false = the file is gone */
+        @JavascriptInterface
+        public boolean shareUri(String uri, String mime, String pkg) {
+            final Uri u;
+            try {
+                u = Uri.parse(uri);
+                android.os.ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(u, "r");
+                if (fd == null) return false;
+                fd.close();
+            } catch (Exception e) { return false; }
+            final Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType(mime == null || mime.isEmpty() ? "video/mp4" : mime);
+            i.putExtra(Intent.EXTRA_STREAM, u);
+            i.setClipData(ClipData.newRawUri("", u));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            final Intent ch = Intent.createChooser(i, null);
+            ch.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            final String p = pkg == null ? "" : pkg;
+            ui.post(() -> {
+                if (!p.isEmpty()) {
+                    try { Intent one = new Intent(i); one.setPackage(p); grantUriPermission(p, u, Intent.FLAG_GRANT_READ_URI_PERMISSION); startActivity(one); return; }
+                    catch (Exception e) { }
+                }
+                try { startActivity(ch); } catch (Exception e) { }
+            });
+            return true;
+        }
+
         /** opens the share window (YouTube, WhatsApp…) with the file that was just saved to the gallery */
         @JavascriptInterface
         public boolean shareSaved() {
