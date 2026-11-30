@@ -47,6 +47,11 @@ h1{margin:12px 0 2px;font-size:30px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{padding:8px 13px;border-radius:999px;background:var(--card);border:1.5px solid var(--line);font-size:14.5px}
 .chip.on{background:linear-gradient(135deg,var(--a1),var(--a2));border-color:transparent;font-weight:700}
+.chip small{display:block;font-size:11.5px;font-weight:400;opacity:.8;line-height:1.2}
+.chip:has(small){border-radius:14px;text-align:center;padding:7px 12px;line-height:1.3}
+.gridr{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.freeR{gap:8px;margin-top:10px;align-items:center}.freeR input{width:86px;padding:9px 8px;border-radius:11px;border:1.5px solid var(--line);background:var(--card);color:var(--tx);font:inherit;text-align:center;direction:ltr}.freeR .x{color:var(--mut)}.freeR>span:first-child{min-width:0}
+.freeN{font-size:12.5px;color:var(--mut);margin-top:4px}
 .tip{width:100%;max-width:520px;margin-top:10px;font-size:13.5px;color:#fde68a;background:#3b2f0a66;border:1px solid #6b5a1a;border-radius:12px;padding:8px 12px}
 body:has(#sheet:not([hidden])) #eyeB,body:has(#pv:not([hidden])) #eyeB,body:has(#busy:not([hidden])) #eyeB{display:none}
 .cl .v .i3{width:17px!important;height:17px!important;object-fit:contain!important;margin:0}
@@ -128,12 +133,12 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
 #eyeB{position:fixed;left:16px;bottom:calc(22px + env(safe-area-inset-bottom));z-index:30;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--a1),var(--a2));box-shadow:0 8px 24px #8b5cf688,0 3px 0 #0007,inset 0 2px 0 #fff4;animation:eyeIn .35s ease}
 #eyeB:active{transform:scale(.93)}
 @keyframes eyeIn{from{transform:scale(.4);opacity:0}}
-#pv{position:fixed;inset:0;z-index:45;background:#07060ecc;backdrop-filter:blur(10px);display:grid;place-items:center;padding:16px}
-#pv .box{width:100%;max-width:560px;background:var(--card);border-radius:22px;padding:12px;box-shadow:0 20px 60px #000c;border:1px solid var(--line)}
+#pv{position:fixed;inset:0;z-index:45;background:#07060ecc;backdrop-filter:blur(10px);display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:16px}
+#pv .box{width:100%;max-width:560px;min-width:0;background:var(--card);border-radius:22px;padding:12px;box-shadow:0 20px 60px #000c;border:1px solid var(--line)}
 #pv .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 #pv .hd b{flex:1;font-size:17px}
-#pvStage{display:grid;place-items:center;height:min(62vh,560px);background:#000;border-radius:14px;overflow:hidden}
-#pvStage canvas{border-radius:0!important;box-shadow:none!important}
+#pvStage{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-width:0;height:min(62vh,560px);background:#000;border-radius:14px;overflow:hidden}
+#pvStage canvas{border-radius:0!important;box-shadow:none!important;max-width:100%;max-height:100%}
 #pv .tp{display:flex;align-items:center;gap:10px;margin:10px 2px 4px;direction:ltr}
 #pvPlay{width:44px;height:44px;border-radius:50%;color:#fff;flex:none;font-size:18px}
 #pvTm{font-size:13px;color:var(--mut);min-width:84px;text-align:center;font-variant-numeric:tabular-nums}
@@ -158,14 +163,14 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <div id="have" hidden><div style="display:flex;align-items:center;gap:8px"><div id="count" style="font-weight:700;flex:1"></div><button id="clearB" class="btn sm">🗑️ מחק קליפ זה</button></div><div id="grid"></div><div id="dragTip" style="font-size:12.5px;color:var(--mut);margin-top:6px" hidden>✋ לשינוי הסדר: לוחצים לחיצה ארוכה על תמונה וגוררים</div></div>
   <div id="tipOri" class="tip" hidden></div>
   <div class="sec"><label>סגנון הקליפ</label><div class="chips" id="styleC"></div></div>
-  <div class="sec"><label>צורת המסך</label><div class="chips" id="ratioC"></div></div>
+  <div class="sec"><label>צורת המסך</label><div class="chips" id="ratioC"></div><div id="ratioFree"></div></div>
   <div class="sec" id="lenSec" hidden><label>אורך הסרטונים</label><div class="chips" id="lenC"></div>
     <label style="margin-top:12px">קול הסרטונים</label><div class="chips" id="vmodeC"></div><div style="font-size:12.5px;color:var(--mut);margin-top:4px">אוטומטי: המוזיקה מתנגנת, ומדי פעם, כשמדברים בסרטון, היא יורדת כדי לשמוע אותו וחוזרת. אפשר גם ללחוץ על הרמקול שעל כל סרטון.</div></div>
   <button id="go" class="btn pri" disabled>🪄 קליף חכם · צור לי קליף</button>
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 עדכן עכשיו</button>
-  <div class="ver">גרסה 0.17.0 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.18.0 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -2121,8 +2126,17 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=Math.floor(t%60);return m+":"+String(s).padStart(2,"0")};
 function toast(m,ms){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),ms||2600)}
 
-const RATIOS={"9:16":9/16,"16:9":16/9,"1:1":1,"4:5":4/5};
-const RATIO_N={"auto":"אוטומטי","9:16":"לאורך 9:16","16:9":"לרוחב 16:9","1:1":"ריבוע 1:1","4:5":"4:5"};
+const RATIOS={"16:9":16/9,"9:16":9/16,"1:1":1,"4:5":4/5,"4:3":4/3,"3:4":3/4,"21:9":21/9};
+const RATIO_N={"auto":"אוטומטי<small>מתאים לבד לתמונות ולסרטונים</small>","16:9":"יוטיוב<small>לרוחב 16:9</small>","9:16":"שורטס · סטטוס<small>לאורך 9:16</small>","1:1":"ריבוע<small>1:1</small>","4:5":"אינסטגרם<small>4:5</small>","4:3":"מסך קלאסי<small>לרוחב 4:3</small>","3:4":"תמונה לאורך<small>3:4</small>","21:9":"קולנוע<small>רחב 21:9</small>","free":"מידה חופשית<small>רוחב × גובה</small>"};
+/* צורת מסך: אחת מהרשימה, או מידה חופשית שנשמרת כ"רוחב:גובה" */
+function ratioVal(r){if(RATIOS[r])return RATIOS[r];const m=/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(r||"");if(!m)return 0;const w=+m[1],h=+m[2];if(!(w>0&&h>0))return 0;return Math.min(4,Math.max(.25,w/h))}
+const isFree=r=>!RATIOS[r]&&ratioVal(r)>0;
+/* שורת "מידה חופשית": שני מספרים, רוחב וגובה */
+function freeRow(host,cur,on){const m=/^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(cur||"")||[0,"1920","1080"];const r=el("div","row freeR");
+  const mk=v=>{const i=el("input");i.type="number";i.inputMode="numeric";i.min="1";i.value=v;return i};const w=mk(m[1]),h=mk(m[2]);
+  const go=()=>{const a=+w.value,b=+h.value;if(a>0&&b>0)on(a+":"+b)};w.oninput=go;h.oninput=go;
+  r.appendChild(el("span",null,"רוחב"));r.appendChild(w);r.appendChild(el("span","x","×"));r.appendChild(el("span",null,"גובה"));r.appendChild(h);host.appendChild(r);
+  const n=el("div","freeN","כותבים את המידות שרוצים (למשל 1920 על 1080), והקליף ייצא בדיוק ביחס הזה.");host.appendChild(n);return r}
 const STYLES={
   calm:{n:"🌿 רגוע",img:4.6,T:.9,vmax:15,cat:"🌿 רגוע",fx:[],fxp:0,end:"fadeOut",set:["fade","blur","memory","glow","leak","ink","drop","white","circle","fade","cover","flood"]},
   happy:{n:"🎉 שמח",img:3.3,T:.6,vmax:12,cat:"🎉 שמח",fx:["sparkle","confetti","bokeh"],fxp:.2,end:"irisOut",set:["fade","pushL","pushR","pushU","zoomIn","circle","wipe","cover","cube","blinds","blur","door","heart","star","clock","windmill","pane","page","roll","glow","leak","memory","rotY","fastL","fastR"]},
@@ -2262,8 +2276,11 @@ function frameAt(t){const n=P.clips.length;if(!n)return null;t=clamp(t,0,Math.ma
   let i=0;for(let k=n-1;k>=0;k--)if(L.s[k]<=t){i=k;break}
   if(i>0&&L.T[i-1]>0&&t<L.s[i]+L.T[i-1])return{a:i-1,b:i,p:(t-L.s[i])/L.T[i-1],t};
   return{a:i,b:-1,p:0,t}}
-function outAspect(){return RATIOS[P.ratio]||9/16}
-function autoRatio(){let p=0,l=0;for(const m of M.values()){if(m.kind==="audio")continue;const w=m.kind==="video"?2:1;if(m.w>m.h*1.1)l+=w;else p+=w}return l>p?"16:9":"9:16"}
+function outAspect(){return ratioVal(P.ratio)||9/16}
+/* אוטומטי: הצורה שהכי קרובה לרוב התמונות והסרטונים, כדי שכמה שפחות ייחתך או יקבל שוליים */
+function autoRatio(){const C=["16:9","9:16","1:1","4:5","4:3","3:4"],v={};let any=0;
+  for(const m of M.values()){if(m.kind==="audio"||!(m.w>0&&m.h>0))continue;const a=Math.log(m.w/m.h);let best=C[0],bd=9;for(const k of C){const d=Math.abs(a-Math.log(RATIOS[k]));if(d<bd){bd=d;best=k}}v[best]=(v[best]||0)+(m.kind==="video"?2:1);any=1}
+  if(!any)return"9:16";return Object.entries(v).sort((a,b)=>b[1]-a[1])[0][0]}
 function effAspect(c){const m=media(c);let a=m.w/m.h;return c.rot%2?1/a:a}
 function autoFit(c){const r=effAspect(c)/outAspect();c.fit=(r>.78&&r<1.28)?"fill":"fit"}
 const byDate=(x,y)=>(x.date-y.date)||x.name.localeCompare(y.name,undefined,{numeric:true});
@@ -2278,7 +2295,7 @@ function pickMotion(c,i){const a=c.fit==="fill"?["in","out","left","right","in",
 /* ---------- המוח: בניית קליפ אוטומטית ---------- */
 function autoBuild(keepOrder){
   const st=STYLES[P.style]||STYLES.happy;
-  if(!RATIOS[P.ratio])P.ratio=autoRatio();
+  if(!ratioVal(P.ratio))P.ratio=autoRatio();
   if(!keepOrder){const au=[...M.values()].filter(m=>m.kind==="audio");P.tracks=au.map(m=>({m:m.id,a:0,b:m.dur,vol:1}));
     const vis=orderVis();
     P.clips=vis.map((m,i)=>mkClip(m,st,i))}
@@ -2290,7 +2307,15 @@ function autoBuild(keepOrder){
 function fillToMusic(){layout();const ML=musicLen();if(ML<=0||!P.clips.length)return 0;
   P.clips=P.clips.filter(c=>!c.rep);layout();if(L.total>=ML-.05)return 0;
   const base=P.clips.slice();let k=0,added=0;
-  while(L.total<ML-.05&&added<600){const c=JSON.parse(JSON.stringify(base[k++%base.length]));c.id=uid();c.rep=1;P.clips.push(c);added++;layout()}
+  const st=STYLES[P.style]||STYLES.happy,vary=base.length<3||base.every(c=>c.tr&&base[0].tr&&c.tr.t===base[0].tr.t);let lt=base[base.length-1].tr?base[base.length-1].tr.t:"";
+  const endFx=FX_EDGE.includes(base[base.length-1].fx)?base[base.length-1].fx:"";
+  while(L.total<ML-.05&&added<600){const c=JSON.parse(JSON.stringify(base[k++%base.length]));c.id=uid();c.rep=1;
+    if(FX_EDGE.includes(c.fx))c.fx="none";                                   // פתיחה וסיום שייכים רק לתחילת הקליף ולסופו
+    if(vary&&c.tr){let t,g=0;do{t=st.set[Math.floor(Math.random()*st.set.length)]}while(t===lt&&g++<20);c.tr.t=t;lt=t}
+    P.clips.push(c);added++;layout()}
+  if(added){for(const c of base)if(c!==base[0]&&FX_EDGE.includes(c.fx))c.fx="none";if(base.length===1&&base[0].fx!=="fadeIn"&&FX_EDGE.includes(base[0].fx))base[0].fx="fadeIn";
+    if(vary&&base[base.length-1].tr&&base.length===1){/* המעבר הראשון נשאר כפי שנבחר */}
+    if(endFx&&endFx!=="fadeIn")P.clips[P.clips.length-1].fx=endFx;else if(st.end)P.clips[P.clips.length-1].fx=st.end}
   // הקטע האחרון נגמר יחד עם השיר
   for(let g=0;g<3;g++){const over=L.total-ML;if(over<=.02)break;const z=P.clips[P.clips.length-1];
     if(cdur(z)-over>=.8){if(isVid(z))z.b-=over*z.speed;else z.dur-=over}
@@ -2692,7 +2717,8 @@ function renderStart(){const all=[...M.values()],im=all.filter(m=>m.kind==="imag
   let p=0,l=0;for(const m of all){if(m.kind==="audio")continue;if(m.w>m.h*1.1)l++;else p++}
   const tip=$("#tipOri");tip.hidden=!(p&&l);if(p&&l)tip.textContent="💡 יש כאן "+p+" לאורך ו-"+l+" לרוחב. קליפ יוצא הכי יפה כשכולם באותו כיוון, אבל אל דאגה: אני משלים רקע מתאים לכל תמונה שלא מתאימה.";
   chipRow($("#styleC"),Object.entries(STYLES).map(([k,s])=>[k,s.n]),P.style,k=>{P.style=k;renderStart()});
-  chipRow($("#ratioC"),Object.entries(RATIO_N),startRatio,k=>{startRatio=k;renderStart()});
+  chipRow($("#ratioC"),Object.entries(RATIO_N),isFree(startRatio)?"free":startRatio,k=>{startRatio=k==="free"?(isFree(startRatio)?startRatio:"1920:1080"):k;renderStart()});
+  {const fh=$("#ratioFree");fh.innerHTML="";if(isFree(startRatio))freeRow(fh,startRatio,x=>{startRatio=x})}
   $("#lenSec").hidden=!vi;chipRow($("#lenC"),[["short","✂️ מקוצר חכם"],["full","🎬 מלא, באורך המקורי"]],P.opts.full?"full":"short",k=>{P.opts.full=k==="full";saveSoon();renderStart()});
   $("#dragTip").hidden=(im+vi)<2;
   chipRow($("#vmodeC"),[["auto","🎵 אוטומטי + רגעי דיבור"],["on","🔊 עם קול"],["off","🔇 בלי קול"]],P.opts.vmode||"auto",k=>{P.opts.vmode=k;P.vm={};P.clips.forEach(c=>{if(isVid(c))c.vol=defVol(media(c))});saveSoon();renderStart()});
@@ -2704,7 +2730,7 @@ function unload(){if(playing)pause();libStop();closeSheet();gcVideos(new Set());
   for(const m of M.values())try{URL.revokeObjectURL(m.url)}catch(e){}M.clear();sel=-1;pos=0;undo=[];redo=[];BG={k:"",a:[]};updUndo()}
 async function loadProject(id){await saveNow();unload();PID=id;P=newProject();startRatio="auto";const recs=await filesOf(id);
   if(recs.length){busy("טוען את הקליפ…","");let i=0;for(const[k,r]of recs){busyP(i++/recs.length);try{await importFile(new File([r.blob],r.name,{type:r.type,lastModified:r.date}),k,false)}catch(e){}}busyOff()}
-  const pj=await idb("kv","readonly",s=>s.get("proj:"+id));if(pj){try{const q=JSON.parse(pj);q.clips=(q.clips||[]).filter(c=>M.has(c.m));q.tracks=(q.tracks||[]).filter(t=>M.has(t.m));P=q;if(RATIOS[P.ratio])startRatio=P.ratio}catch(e){}}
+  const pj=await idb("kv","readonly",s=>s.get("proj:"+id));if(pj){try{const q=JSON.parse(pj);q.clips=(q.clips||[]).filter(c=>M.has(c.m));q.tracks=(q.tracks||[]).filter(t=>M.has(t.m));P=q;if(ratioVal(P.ratio))startRatio=P.ratio}catch(e){}}
   await idb("kv","readwrite",s=>s.put(PID,"cur"));layout();renderStart()}
 async function newClip(){await saveNow();const st=P.style;unload();PID=uid();P=newProject();P.style=st;startRatio="auto";await idb("kv","readwrite",s=>s.put(PID,"cur"));layout();renderStart();$("#projBox").hidden=true;toast("קליפ חדש נפתח. הקליפ הקודם נשמר ב״הקליפים שלי״",3500)}
 async function delProject(id,msg){if(!confirm(msg||"למחוק את הקליפ הזה עם כל הקבצים שלו? אי אפשר לבטל את זה."))return;clearTimeout(saveH);
@@ -2766,6 +2792,12 @@ function chipGroups(host,items,gi,cur,on){const gs=[];for(const it of items)if(!
 function btnRow(host,items){const r=el("div","row");r.style.flexWrap="wrap";for(const[n,f,pri]of items){const b=el("button","btn sm"+(pri?" pri":""),n);b.onclick=f;r.appendChild(b)}host.appendChild(r);return r}
 const live=()=>{layout();if(playing)pause();redraw();saveSoon();renderMusicBar()};
 function previewTrans(i){layout();if(i<0||i>=P.clips.length-1)return;const st=Math.max(0,L.s[i+1]-.9);if(playing)pause();pos=st;play().then(()=>{const end=L.s[i+1]+L.T[i]+.9;const h=setInterval(()=>{if(!playing){clearInterval(h);return}if(now()>=end){clearInterval(h);pause()}},60)})}
+/* מיקס אוטומטי: מעבר אחר בכל קטע (מתוך הסגנון של הקליף), ואפקטים מגוונים */
+function mixTrans(){const st=STYLES[P.style]||STYLES.happy;let last="";P.clips.forEach(x=>{let t,g=0;do{t=st.set[Math.floor(Math.random()*st.set.length)]}while(t===last&&g++<20);last=t;x.tr={t,d:(x.tr&&x.tr.d)||st.T}})}
+const FX_EDGE=["irisIn","irisOut","fadeIn","fadeOut","whiteIn","whiteOut","open","close"];
+function mixFx(){const st=STYLES[P.style]||STYLES.happy,pool=[...new Set([...(st.fx||[]),"sparkle","bokeh","leak","scan","zoomIn","zoomOut"])],n=P.clips.length;let last="";
+  P.clips.forEach(x=>{let f="none";if(Math.random()<.7){let g=0;do{f=pool[Math.floor(Math.random()*pool.length)]}while(f===last&&g++<20);last=f}x.fx=f;x.fxs=1;x.fxi=1});
+  if(n){P.clips[0].fx="fadeIn";if(n>1&&st.end)P.clips[n-1].fx=st.end}}
 function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],i=sel;
   if(k==="add")return pickFiles(true);
   if(k==="rot"){pushUndo();c.rot=(c.rot+1)%4;if(c.fa)autoFit(c);return changed(true)}
@@ -2783,9 +2815,10 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
       const info=el("div","row");b.appendChild(info);const inf=()=>info.textContent="אורך הקטע בקליפ: "+cdur(c).toFixed(1)+" שניות (מתוך "+m.dur.toFixed(1)+")";inf()}return}
   if(k==="trans"){const b=sheet("🔀 המעבר לקטע הבא","בוחרים איך עוברים מהקטע הזה לקטע שאחריו. כל בחירה מתנגנת מיד כדי שתראה אותה.");
     slider(b,"משך המעבר",.2,2.5,.05,c.tr.d,x=>x.toFixed(2)+" שנ'",x=>{c.tr.d=x;live()});
-    btnRow(b,[["⏱️ החל את המשך הזה על כל המעברים",()=>{P.clips.forEach(x=>{if(x.tr)x.tr.d=c.tr.d});live();renderTL();toast("משך המעבר הוחל על כל הקליפ")}]]);
+    btnRow(b,[["🎲 מיקס אוטומטי: מעבר אחר בכל קטע",()=>{mixTrans();live();renderTL();openTool("trans");toast("כל קטע קיבל מעבר אחר. לחיצה נוספת מערבבת שוב",3500);previewTrans(sel)},1]]);
+    btnRow(b,[["החל את המעבר הזה על כל הקטעים",()=>{P.clips.forEach(x=>x.tr={t:c.tr.t,d:c.tr.d});live();renderTL();toast("הוחל על כל הקליפ")}],["⏱️ החל את המשך הזה על כל המעברים",()=>{P.clips.forEach(x=>{if(x.tr)x.tr.d=c.tr.d});live();renderTL();toast("משך המעבר הוחל על כל הקליפ")}]]);
     TR.forEach(t=>t.lbl='<img class="trth" src="icons/tr/'+t[0]+'.jpg" alt="">'+t[1]);chipGroups(b,TR,4,c.tr.t,x=>{c.tr.t=x;live();renderTL();previewTrans(sel)});
-    btnRow(b,[["החל על כל המעברים",()=>{P.clips.forEach(x=>x.tr={t:c.tr.t,d:c.tr.d});live();renderTL();toast("הוחל על כל הקליפ")}],["🎲 מעברים אקראיים לכולם",()=>{const st=STYLES[P.style];P.clips.forEach(x=>x.tr.t=st.set[Math.floor(Math.random()*st.set.length)]);live();renderTL()}]]);return}
+    return}
   if(k==="bg"){const b=sheet("🖼️ רקע וגודל","כשהתמונה לא ממלאת את המסך (למשל תמונה לרוחב בקליפ לאורך), בוחרים מה יהיה מסביב: רקע מטושטש מאותה תמונה, שיקוף שממשיך אותה, צבע, או למלא את כל המסך.");
     const cur=c.fit==="fill"?"fill":c.bg;chipGrid(b,[["blur","💧 רקע מטושטש"],["mirror","🪞 שיקוף"],["color","🎨 צבע"],["fill","⛶ מילוי מסך"]],cur,x=>{c.fa=false;if(x==="fill")c.fit="fill";else{c.fit="fit";c.bg=x}live()});
     slider(b,"גודל",.5,2.5,.01,c.scale,x=>Math.round(x*100)+"%",x=>{c.scale=x;live()});
@@ -2797,7 +2830,8 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
   if(k==="filt"){const b=sheet("✨ פילטר","מראה מוכן בלחיצה אחת.");chipGrid(b,Object.entries(FILT).map(([k2,f])=>[k2,f[0]]),c.filt,x=>{c.filt=x;live()});
     btnRow(b,[["החל על כל הקטעים",()=>{P.clips.forEach(x=>x.filt=c.filt);live();toast("הוחל על כל הקליפ")}]]);return}
   if(k==="fx"){const b=sheet("🪄 אפקט על הקטע","אפקט שרץ על כל הקטע: נצנוצים, קונפטי, מסגרת נייר, פעימה לפי קצב המוזיקה ועוד. כל בחירה מתנגנת מיד. אפקטי \"קצב\" פועמים לפי הביט של השיר.");
-    btnRow(b,[["החל על כל הקטעים",()=>{P.clips.forEach(x=>{x.fx=c.fx;x.fxs=c.fxs;x.fxi=c.fxi});live();toast("הוחל על כל הקליפ")}],["הסר מכל הקטעים",()=>{P.clips.forEach(x=>x.fx="none");live();toast("האפקטים הוסרו")}]]);
+    btnRow(b,[["🎲 מיקס אוטומטי: אפקטים שונים לאורך הקליף",()=>{mixFx();live();renderTL();openTool("fx");toast("האפקטים פוזרו לאורך הקליף. לחיצה נוספת מערבבת שוב",3500)},1]]);
+    btnRow(b,[["החל את האפקט הזה על כל הקטעים",()=>{P.clips.forEach(x=>{x.fx=c.fx;x.fxs=c.fxs;x.fxi=c.fxi});live();toast("הוחל על כל הקליפ")}],["הסר מכל הקטעים",()=>{P.clips.forEach(x=>x.fx="none");live();toast("האפקטים הוסרו")}]]);
     slider(b,"מהירות",.25,3,.05,c.fxs||1,x=>"x"+x.toFixed(2),x=>{c.fxs=x;live()});slider(b,"עוצמה",0,1.6,.02,c.fxi==null?1:c.fxi,x=>Math.round(x*100)+"%",x=>{c.fxi=x;live()});
     FX.forEach(t=>t.lbl=t[1]);chipGroups(b,FX,3,c.fx||"none",x=>{c.fx=x;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});return}
   if(k==="mot"){const b=sheet("🎥 תנועה","תנועה עדינה שנותנת חיים לתמונה: התקרבות, התרחקות או תזוזה לצד.");slider(b,"עוצמת התנועה",0,3,.05,c.mk==null?1:c.mk,x=>Math.round(x*100)+"%",x=>{c.mk=x;live()});chipGrid(b,Object.entries(MOT),c.motion,x=>{c.motion=x;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});
@@ -2807,7 +2841,10 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
     btnRow(b,[.25,.5,1,2,4].map(x=>["x"+x,()=>{c.speed=x;sl.value=x;sl.oninput()}]));
     chipGrid(b,[["f","▶️ רגיל"],["r","⏪ הפוך (מהסוף להתחלה)"]],c.rev?"r":"f",x=>{c.rev=x==="r";live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});return}
   if(k==="vol"||k==="mix")return mixSheet(k==="vol"&&c?c.m:null);
-  if(k==="ratio"){const b=sheet("📐 צורת המסך","לאורך מתאים לסטטוס ולוואטסאפ, לרוחב מתאים ליוטיוב ולמסך מחשב.");chipGrid(b,Object.entries(RATIOS).map(([k2])=>[k2,RATIO_N[k2]]),P.ratio,x=>{P.ratio=x;P.clips.forEach(q=>{if(q.fa)autoFit(q)});fitCanvas();live();renderTL()});return}
+  if(k==="ratio"){const b=sheet("📐 צורת המסך","יוטיוב הוא מסך מלא לרוחב. שורטס וסטטוס הם לאורך. אפשר גם לכתוב מידה חופשית משלך.");
+    const setR=x=>{P.ratio=x;P.clips.forEach(q=>{if(q.fa)autoFit(q)});fitCanvas();live();renderTL()};const fh=el("div");
+    const g=chipGrid(b,Object.entries(RATIO_N).filter(x=>x[0]!=="auto"),isFree(P.ratio)?"free":P.ratio,x=>{fh.innerHTML="";if(x==="free"){const v=isFree(P.ratio)?P.ratio:"1920:1080";setR(v);freeRow(fh,v,setR)}else setR(x)});g.classList.add("gridr");
+    b.appendChild(fh);if(isFree(P.ratio))freeRow(fh,P.ratio,setR);return}
   if(k==="auto"){const b=sheet("🎲 סידור חכם מחדש","האפליקציה בוחרת מחדש אורכים, מעברים ותנועה לפי הסגנון, ומתאימה את החיתוכים לקצב המוזיקה. סדר הקטעים שלך נשמר.");
     chipGrid(b,Object.entries(STYLES).map(([k2,s])=>[k2,s.n]),P.style,x=>{P.style=x});
     if(P.clips.some(isVid))chipGrid(b,[["short","✂️ סרטונים מקוצרים"],["full","🎬 סרטונים מלאים"]],P.opts.full?"full":"short",x=>{P.opts.full=x==="full"});
@@ -3180,7 +3217,7 @@ function smartSummary(sum){curOpen={id:"smartsum",f:()=>smartSummary(sum)};const
 function smartAgain(){const prm=parsePrompt(P.prompt||"");const sk=prm.style||(P.smart&&P.smart.sk)||P.style;P.style=sk;pause();autoBuild(false);const sum=smartRefine(sk,prm);sel=0;pos=0;live();smartSummary(sum);toast("🎲 הנה גרסה חדשה",2000)}
 /* ---------- תצוגה מקדימה צפה ---------- */
 let pvTmp=null,pvRaf=0,pvOpen=false;
-function pvFit(){const st=$("#pvStage"),oa=outAspect(),bw=st.clientWidth,bh=st.clientHeight;let w=bw,h=w/oa;if(h>bh){h=bh;w=h*oa}cv.style.width=Math.floor(w)+"px";cv.style.height=Math.floor(h)+"px"}
+function pvFit(){const st=$("#pvStage"),oa=outAspect();cv.style.width="0px";cv.style.height="0px";const bw=st.clientWidth,bh=st.clientHeight;let w=bw,h=w/oa;if(h>bh){h=bh;w=h*oa}cv.style.width=Math.floor(w)+"px";cv.style.height=Math.floor(h)+"px"}
 function pvLoop(){cancelAnimationFrame(pvRaf);const f=()=>{if(!pvOpen)return;const t=playing?now():pos;$("#pvTm").textContent=fmt(t)+" / "+fmt(L.total);if(!pvSeeking)$("#pvSeek").value=L.total?Math.round(t/L.total*1000):0;$("#pvPlay").textContent=playing?"⏸":"▶";pvRaf=requestAnimationFrame(f)};pvRaf=requestAnimationFrame(f)}
 let pvSeeking=false;
 function pvBuild(){P.ratio=startRatio;autoBuild(false);layout()}

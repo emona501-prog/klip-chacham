@@ -47,6 +47,11 @@ h1{margin:12px 0 2px;font-size:30px}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{padding:8px 13px;border-radius:999px;background:var(--card);border:1.5px solid var(--line);font-size:14.5px}
 .chip.on{background:linear-gradient(135deg,var(--a1),var(--a2));border-color:transparent;font-weight:700}
+.chip small{display:block;font-size:11.5px;font-weight:400;opacity:.8;line-height:1.2}
+.chip:has(small){border-radius:14px;text-align:center;padding:7px 12px;line-height:1.3}
+.gridr{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.freeR{gap:8px;margin-top:10px;align-items:center}.freeR input{width:86px;padding:9px 8px;border-radius:11px;border:1.5px solid var(--line);background:var(--card);color:var(--tx);font:inherit;text-align:center;direction:ltr}.freeR .x{color:var(--mut)}.freeR>span:first-child{min-width:0}
+.freeN{font-size:12.5px;color:var(--mut);margin-top:4px}
 .tip{width:100%;max-width:520px;margin-top:10px;font-size:13.5px;color:#fde68a;background:#3b2f0a66;border:1px solid #6b5a1a;border-radius:12px;padding:8px 12px}
 body:has(#sheet:not([hidden])) #eyeB,body:has(#pv:not([hidden])) #eyeB,body:has(#busy:not([hidden])) #eyeB{display:none}
 .cl .v .i3{width:17px!important;height:17px!important;object-fit:contain!important;margin:0}
@@ -128,12 +133,12 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
 #eyeB{position:fixed;left:16px;bottom:calc(22px + env(safe-area-inset-bottom));z-index:30;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,var(--a1),var(--a2));box-shadow:0 8px 24px #8b5cf688,0 3px 0 #0007,inset 0 2px 0 #fff4;animation:eyeIn .35s ease}
 #eyeB:active{transform:scale(.93)}
 @keyframes eyeIn{from{transform:scale(.4);opacity:0}}
-#pv{position:fixed;inset:0;z-index:45;background:#07060ecc;backdrop-filter:blur(10px);display:grid;place-items:center;padding:16px}
-#pv .box{width:100%;max-width:560px;background:var(--card);border-radius:22px;padding:12px;box-shadow:0 20px 60px #000c;border:1px solid var(--line)}
+#pv{position:fixed;inset:0;z-index:45;background:#07060ecc;backdrop-filter:blur(10px);display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:16px}
+#pv .box{width:100%;max-width:560px;min-width:0;background:var(--card);border-radius:22px;padding:12px;box-shadow:0 20px 60px #000c;border:1px solid var(--line)}
 #pv .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 #pv .hd b{flex:1;font-size:17px}
-#pvStage{display:grid;place-items:center;height:min(62vh,560px);background:#000;border-radius:14px;overflow:hidden}
-#pvStage canvas{border-radius:0!important;box-shadow:none!important}
+#pvStage{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-width:0;height:min(62vh,560px);background:#000;border-radius:14px;overflow:hidden}
+#pvStage canvas{border-radius:0!important;box-shadow:none!important;max-width:100%;max-height:100%}
 #pv .tp{display:flex;align-items:center;gap:10px;margin:10px 2px 4px;direction:ltr}
 #pvPlay{width:44px;height:44px;border-radius:50%;color:#fff;flex:none;font-size:18px}
 #pvTm{font-size:13px;color:var(--mut);min-width:84px;text-align:center;font-variant-numeric:tabular-nums}
@@ -158,14 +163,14 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <div id="have" hidden><div style="display:flex;align-items:center;gap:8px"><div id="count" style="font-weight:700;flex:1"></div><button id="clearB" class="btn sm">🗑️ מחק קליפ זה</button></div><div id="grid"></div><div id="dragTip" style="font-size:12.5px;color:var(--mut);margin-top:6px" hidden>✋ לשינוי הסדר: לוחצים לחיצה ארוכה על תמונה וגוררים</div></div>
   <div id="tipOri" class="tip" hidden></div>
   <div class="sec"><label>סגנון הקליפ</label><div class="chips" id="styleC"></div></div>
-  <div class="sec"><label>צורת המסך</label><div class="chips" id="ratioC"></div></div>
+  <div class="sec"><label>צורת המסך</label><div class="chips" id="ratioC"></div><div id="ratioFree"></div></div>
   <div class="sec" id="lenSec" hidden><label>אורך הסרטונים</label><div class="chips" id="lenC"></div>
     <label style="margin-top:12px">קול הסרטונים</label><div class="chips" id="vmodeC"></div><div style="font-size:12.5px;color:var(--mut);margin-top:4px">אוטומטי: המוזיקה מתנגנת, ומדי פעם, כשמדברים בסרטון, היא יורדת כדי לשמוע אותו וחוזרת. אפשר גם ללחוץ על הרמקול שעל כל סרטון.</div></div>
   <button id="go" class="btn pri" disabled>🪄 קליף חכם · צור לי קליף</button>
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 עדכן עכשיו</button>
-  <div class="ver">גרסה 0.17.0 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.18.0 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
