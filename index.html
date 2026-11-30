@@ -170,7 +170,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 עדכן עכשיו</button>
-  <div class="ver">גרסה 0.18.1 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.19.0 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -2590,6 +2590,94 @@ async function seekExact(c,tau){const e=vel(c),m=media(c);if(e.readyState<1)awai
   if(Math.abs(e.currentTime-st)>.001||e.readyState<2){await new Promise(res=>{let dn=false;const f=()=>{if(dn)return;dn=true;e.removeEventListener("seeked",f);res()};e.addEventListener("seeked",f);e.currentTime=st;setTimeout(f,3000)})}
   for(let i=0;i<60&&e.readyState<2;i++)await sleep(25)}
 
+/* ---------- ייצוא מהיר: קוראים את הסרטון ברצף (בלי לקפוץ בו לכל תמונה) ----------
+   פותחים את קובץ ה-MP4, מוצאים איפה יושבת כל תמונה, ומפענחים אותן אחת אחרי השנייה ברכיב הווידאו של המכשיר.
+   כל סרטון שלא נפתח כך (סוג קובץ אחר, סרטון הפוך, מכשיר בלי תמיכה) ממשיך בשיטה הרגילה, לאט אבל בטוח. */
+let FAST_EXPORT=true;try{FAST_EXPORT=localStorage.getItem("klip.fast")!=="0"}catch(e){}
+const h2=n=>n.toString(16).padStart(2,"0").toUpperCase();
+async function mp4Info(m){if(m.mp4!==undefined)return m.mp4;m.mp4=null;try{m.mp4=await mp4Parse(m.file)}catch(e){console.warn("mp4",e)}return m.mp4}
+async function mp4Parse(file){
+  const size=file.size,rd=async(o,n)=>new DataView(await file.slice(o,o+n).arrayBuffer()),s4=(v,o)=>String.fromCharCode(v.getUint8(o),v.getUint8(o+1),v.getUint8(o+2),v.getUint8(o+3));
+  let o=0,mv=null;
+  for(let g=0;g<400&&o+8<=size;g++){const h=await rd(o,16);if(h.byteLength<8)break;let n=h.getUint32(0),hs=8;const t=s4(h,4);if(n===1){if(h.byteLength<16)break;n=h.getUint32(8)*4294967296+h.getUint32(12);hs=16}else if(n===0)n=size-o;
+    if(n<hs)return null;if(t==="moov"){if(n>120e6)return null;mv=await rd(o+hs,n-hs);break}o+=n}
+  if(!mv)return null;
+  const kids=(a,b)=>{const r=[];let q=a;while(q+8<=b){let n=mv.getUint32(q),hs=8;if(n===1){n=mv.getUint32(q+8)*4294967296+mv.getUint32(q+12);hs=16}else if(n===0)n=b-q;if(n<hs||q+n>b)break;r.push({t:s4(mv,q+4),a:q+hs,b:q+n});q+=n}return r};
+  const find=(L,t)=>L.find(x=>x.t===t);
+  const top=kids(0,mv.byteLength),mvhd=find(top,"mvhd");const mts=mvhd?mv.getUint32(mvhd.a+(mv.getUint8(mvhd.a)===1?20:12)):1000;
+  for(const tr of top.filter(x=>x.t==="trak")){const K=kids(tr.a,tr.b),mdia=find(K,"mdia");if(!mdia)continue;const MK=kids(mdia.a,mdia.b),hdlr=find(MK,"hdlr");if(!hdlr||s4(mv,hdlr.a+8)!=="vide")continue;
+    const mdhd=find(MK,"mdhd"),minf=find(MK,"minf");if(!mdhd||!minf)return null;const ts=mv.getUint32(mdhd.a+(mv.getUint8(mdhd.a)===1?20:12));if(!ts)return null;
+    const stbl=find(kids(minf.a,minf.b),"stbl");if(!stbl)return null;const S=kids(stbl.a,stbl.b),stsd=find(S,"stsd"),stts=find(S,"stts"),ctts=find(S,"ctts"),stsc=find(S,"stsc"),stsz=find(S,"stsz"),stco=find(S,"stco"),co64=find(S,"co64"),stss=find(S,"stss");
+    if(!stsd||!stts||!stsc||!stsz||!(stco||co64))return null;if(mv.getUint32(stsd.a+4)!==1)return null;
+    // סוג הדחיסה
+    const en=stsd.a+8,fmt=s4(mv,en+4),w=mv.getUint16(en+32),h=mv.getUint16(en+34),EK=kids(en+86,en+mv.getUint32(en));let codec="",desc=null;
+    const pay=b=>new Uint8Array(mv.buffer,mv.byteOffset+b.a,b.b-b.a).slice();
+    if(fmt==="avc1"||fmt==="avc3"){const c=find(EK,"avcC");if(!c)return null;const d=pay(c);codec=fmt+"."+h2(d[1])+h2(d[2])+h2(d[3]);desc=d}
+    else if(fmt==="hvc1"||fmt==="hev1"){const c=find(EK,"hvcC");if(!c)return null;const d=pay(c);const sp=d[1]>>6,tier=(d[1]>>5)&1,pi=d[1]&31;let cf=((d[2]<<24)|(d[3]<<16)|(d[4]<<8)|d[5])>>>0,rv=0;for(let i=0;i<32;i++){rv=(rv<<1|(cf&1))>>>0;cf>>>=1}
+      const cons=[...d.slice(6,12)];while(cons.length&&cons[cons.length-1]===0)cons.pop();codec=fmt+"."+["","A","B","C"][sp]+pi+"."+rv.toString(16).toUpperCase()+"."+(tier?"H":"L")+d[12]+cons.map(x=>"."+h2(x)).join("");desc=d}
+    else if(fmt==="vp09"){const c=find(EK,"vpcC");if(!c)return null;const d=pay(c),p2=n=>String(n).padStart(2,"0");codec="vp09."+p2(d[4])+"."+p2(d[5])+"."+p2(d[6]>>4)}
+    else if(fmt==="av01"){const c=find(EK,"av1C");if(!c)return null;const d=pay(c);codec="av01."+(d[1]>>5)+"."+String(d[1]&31).padStart(2,"0")+((d[2]>>7)?"H":"M")+"."+((d[2]>>6&1)?((d[2]>>5&1)?"12":"10"):"08");desc=d}
+    else return null;
+    if(!(w>0&&h>0))return null;
+    // סיבוב (סרטון שצולם כשהטלפון עומד)
+    let rot=0;const tk=find(K,"tkhd");if(tk){const mo=tk.a+(mv.getUint8(tk.a)===1?52:40);const a=mv.getInt32(mo)/65536,b=mv.getInt32(mo+4)/65536;rot=((Math.round(Math.atan2(b,a)*180/Math.PI/90)*90)%360+360)%360}
+    // טבלת התמונות: מיקום, גודל, זמן
+    const n=mv.getUint32(stsz.a+8),fix=mv.getUint32(stsz.a+4);if(!n||n>4e6)return null;
+    const sz=new Uint32Array(n),off=new Float64Array(n),pts=new Float64Array(n),key=new Uint8Array(n);
+    for(let i=0;i<n;i++)sz[i]=fix||mv.getUint32(stsz.a+12+i*4);
+    const nc=mv.getUint32((stco||co64).a+4),co=i=>stco?mv.getUint32(stco.a+8+i*4):mv.getUint32(co64.a+8+i*8)*4294967296+mv.getUint32(co64.a+12+i*8);
+    {const ne=mv.getUint32(stsc.a+4);let si=0;for(let e=0;e<ne&&si<n;e++){const fc=mv.getUint32(stsc.a+8+e*12),spc=mv.getUint32(stsc.a+12+e*12),nx=e+1<ne?mv.getUint32(stsc.a+8+(e+1)*12):nc+1;
+        for(let ch=fc;ch<nx&&ch<=nc&&si<n;ch++){let q=co(ch-1);for(let k=0;k<spc&&si<n;k++){off[si]=q;q+=sz[si];si++}}}if(si<n)return null}
+    {const ne=mv.getUint32(stts.a+4);let si=0,t=0;for(let e=0;e<ne;e++){const cnt=mv.getUint32(stts.a+8+e*8),dl=mv.getUint32(stts.a+12+e*8);for(let k=0;k<cnt&&si<n;k++){pts[si++]=t;t+=dl}}if(si<n)return null}
+    if(ctts){const ne=mv.getUint32(ctts.a+4);let si=0;for(let e=0;e<ne;e++){const cnt=mv.getUint32(ctts.a+8+e*8),of=mv.getInt32(ctts.a+12+e*8);for(let k=0;k<cnt&&si<n;k++)pts[si++]+=of}}
+    if(stss){const ne=mv.getUint32(stss.a+4);for(let e=0;e<ne;e++){const k=mv.getUint32(stss.a+8+e*4)-1;if(k>=0&&k<n)key[k]=1}}else key.fill(1);
+    if(!key[0])return null;
+    // נקודת ההתחלה של הסרטון (כמו שהנגן רואה אותה)
+    let shift=0,lead=0;const ed=find(K,"edts"),el1=ed&&find(kids(ed.a,ed.b),"elst");
+    if(el1){const v1=mv.getUint8(el1.a)===1,ne=mv.getUint32(el1.a+4);let q=el1.a+8;for(let e=0;e<ne;e++){const sd=v1?mv.getUint32(q)*4294967296+mv.getUint32(q+4):mv.getUint32(q),mt=v1?mv.getInt32(q+8)*4294967296+mv.getUint32(q+12):mv.getInt32(q+4);q+=v1?20:12;if(mt<0)lead+=sd/mts;else{shift=mt;break}}}
+    else{let mn=Infinity;for(let i=0;i<Math.min(n,64);i++)if(pts[i]<mn)mn=pts[i];shift=mn}
+    for(let i=0;i<n;i++)pts[i]=(pts[i]-shift)/ts+lead;
+    return{codec,desc,w,h,rot,n,sz,off,pts,key,colr:!!find(EK,"colr")}}
+  return null}
+const VD=new Map();
+function vdFree(d){d.live=false;try{if(d.dec&&d.dec.state!=="closed")d.dec.close()}catch(e){}d.dec=null;for(const f of d.q)try{f.close()}catch(e){}d.q=[];if(d.cur){try{d.cur.close()}catch(e){}d.cur=null}}
+function gcDec(keep){for(const[id,d]of VD)if(!keep.has(id)){vdFree(d);VD.delete(id)}}
+function vdStart(d){try{if(d.dec&&d.dec.state!=="closed")d.dec.close()}catch(e){}for(const f of d.q)try{f.close()}catch(e){}d.q=[];d.fl=false;d.eof=false;
+  const dec=new VideoDecoder({output:f=>{if(d.dec!==dec){f.close();return}let i=d.q.length;while(i>0&&d.q[i-1].timestamp>f.timestamp)i--;d.q.splice(i,0,f);d.got++;if(d.wake)d.wake()},error:e=>{if(d.dec===dec){d.err=e||new Error("decode");if(d.wake)d.wake()}}});
+  dec.configure(d.cfg);d.dec=dec}
+async function vdOpen(c){const m=media(c);if(!FAST_EXPORT||m.noDec||c.rev||!("VideoDecoder" in window)||!m.file)return null;const I=await mp4Info(m);if(!I){m.noDec=true;return null}
+  const cfg={codec:I.codec,codedWidth:I.w,codedHeight:I.h};if(I.desc)cfg.description=I.desc;
+  if(!I.colr&&I.h<720)cfg.colorSpace={matrix:"smpte170m",primaries:"smpte170m",transfer:"smpte170m",fullRange:false};   // סרטון קטן בלי תיוג צבע: אותם צבעים שהנגן מציג
+  try{const r=await VideoDecoder.isConfigSupported(cfg);if(!r||!r.supported){m.noDec=true;return null}}catch(e){m.noDec=true;return null}
+  const d={m,I,cfg,q:[],cur:null,next:0,fl:false,eof:false,err:null,live:true,wake:null,got:0,buf:null,bufO:0,dirty:false,curT:-1};
+  d.cv=el("canvas");d.cv.width=I.rot%180?I.h:I.w;d.cv.height=I.rot%180?I.w:I.h;d.cx=d.cv.getContext("2d");vdStart(d);VD.set(c.id,d);return d}
+async function vdBytes(d,i){const o=d.I.off[i],n=d.I.sz[i];if(!d.buf||o<d.bufO||o+n>d.bufO+d.buf.byteLength){const len=Math.max(n,Math.min(4<<20,d.m.file.size-o));d.buf=new Uint8Array(await d.m.file.slice(o,o+len).arrayBuffer());d.bufO=o;if(d.buf.byteLength<n)throw new Error("read")}
+  return d.buf.subarray(o-d.bufO,o-d.bufO+n)}
+/* מביא אל d.cv את התמונה שמוצגת בסרטון בזמן st (שניות) */
+async function vdAt(d,st){const I=d.I,tol=.002;
+  const ahead=I.pts[Math.min(d.next,I.n-1)];
+  if(d.curT<0||st<d.curT-1e-4||st>ahead+3){            // התחלה, חזרה אחורה או קפיצה גדולה קדימה: מתחילים מתמונת המפתח הקרובה
+    let bi=-1,bp=-Infinity,mi=0;for(let i=0;i<I.n;i++){const p=I.pts[i];if(p<=st+tol&&p>bp){bp=p;bi=i}if(p<I.pts[mi])mi=i}if(bi<0)bi=mi;
+    let k=bi;while(k>0&&!(I.key[k]&&I.pts[k]<=I.pts[bi]+tol))k--;
+    vdStart(d);d.next=k;if(d.cur){try{d.cur.close()}catch(e){}d.cur=null}d.curT=-1}
+  let idle=0;
+  for(;;){if(d.err)throw d.err;if(!d.live)throw new Error("closed");
+    while(d.q.length&&(d.q[0].timestamp/1e6<=st+tol||!d.cur)){if(d.cur)d.cur.close();d.cur=d.q.shift();d.dirty=true}
+    if(d.q.length&&d.cur)break;if(d.eof)break;
+    const g0=d.got;
+    if(d.next<I.n){let k=0;while(d.next<I.n&&k<6&&d.dec.decodeQueueSize<10){const i=d.next++,b=await vdBytes(d,i);d.dec.decode(new EncodedVideoChunk({type:I.key[i]?"key":"delta",timestamp:Math.round(I.pts[i]*1e6),data:b}));k++}}
+    else if(!d.fl){d.fl=true;const dec=d.dec;dec.flush().then(()=>{if(d.dec===dec){d.eof=true;if(d.wake)d.wake()}},e=>{if(d.dec===dec){d.err=e||new Error("flush");if(d.wake)d.wake()}})}
+    if(d.got===g0&&!d.q.length&&!d.eof)await new Promise(res=>{d.wake=res;setTimeout(res,25)});d.wake=null;
+    if(d.got===g0){if(++idle>400)throw new Error("stall")}else idle=0}
+  if(!d.cur)throw new Error("noframe");
+  if(d.dirty){const f=d.cur,x=d.cx,W=d.cv.width,H=d.cv.height,r=I.rot;x.save();if(r===90){x.translate(W,0);x.rotate(Math.PI/2)}else if(r===180){x.translate(W,H);x.rotate(Math.PI)}else if(r===270){x.translate(0,H);x.rotate(-Math.PI/2)}
+    x.drawImage(f,0,0,I.w,I.h);x.restore();d.dirty=false}
+  d.curT=st}
+async function decSeek(c,tau){let d=VD.get(c.id);const m=media(c);
+  try{if(!d){d=await vdOpen(c);if(!d)return false}if(!d.live)return false;
+    await vdAt(d,clamp(srcT(c,tau),0,Math.max(0,m.dur-.05)));return true}
+  catch(e){console.warn("fast export off for",m.name,e);m.noDec=true;if(d){vdFree(d)}return false}}
+
 function rotM(c){const k=((c.rot%4)+4)%4;const R=[[1,0,0,1],[0,-1,1,0],[-1,0,0,-1],[0,1,-1,0]][k];let[a,b,cc,d]=R;if(c.flip){a=-a;b=-b}return new Float32Array([a,b,cc,d])}
 function motionAt(c,p,fill,oa){const mk=c.mk==null?1:c.mk,k=(fill?1:.5)*mk;const zb=fill?1+.12*mk:1;switch(c.motion){
   case"in":return[1+.13*k*p,0,0];case"out":return[1+.13*k*(1-p),0,0];
@@ -2599,7 +2687,7 @@ function hex3(h){const n=parseInt((h||"#000000").slice(1),16);return[(n>>16&255)
 /* מצייר קטע אחד אל יעד */
 function renderClip(c,tau,target,slot){const m=media(c);let tex=null;
   if(m.kind==="image"){const e=imgTex(m);if(e.ready)tex=e.tex}
-  else{const e=vel(c);if(e.readyState>=2){tex=vtex[slot];gl.bindTexture(gl.TEXTURE_2D,tex);try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,e)}catch(x){tex=null}}}
+  else{const d=exporting&&VD.get(c.id),fast=!!(d&&d.live&&d.cur),e=fast?d.cv:vel(c);if(fast||e.readyState>=2){tex=vtex[slot];gl.bindTexture(gl.TEXTURE_2D,tex);try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,e)}catch(x){tex=null}}}
   gl.bindFramebuffer(gl.FRAMEBUFFER,target.fb);
   if(!tex){gl.viewport(0,0,target.w,target.h);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);return false}
   const oa=target.w/target.h,sa=effAspect(c),Mx=rotM(c);let hw,hh;const fill=c.fit==="fill";
@@ -2658,8 +2746,8 @@ function prepare(t){const f=frameAt(t);if(!f)return;const keep=new Set(),n=P.cli
   if(nx<n){const c=P.clips[nx];if(isVid(c)){keep.add(c.id);if(!exporting)syncVideo(c,0,false)}else imgTex(media(c))}
   gcVideos(keep)}
 async function prepareExact(t){const f=frameAt(t);if(!f)return;const keep=new Set();const act=[f.a];if(f.b>=0)act.push(f.b);
-  for(const i of act){const c=P.clips[i];if(isVid(c)){keep.add(c.id);await seekExact(c,f.t-L.s[i])}else{const e=imgTex(media(c));if(!e.ready&&!e.fail)await e.p}}
-  gcVideos(keep)}
+  for(const i of act){const c=P.clips[i];if(isVid(c)){keep.add(c.id);if(!(await decSeek(c,f.t-L.s[i])))await seekExact(c,f.t-L.s[i])}else{const e=imgTex(media(c));if(!e.ready&&!e.fail)await e.p}}
+  gcVideos(keep);gcDec(keep)}
 
 /* ---------- ניגון ---------- */
 let AC=null,nodes=[];
@@ -2955,6 +3043,8 @@ function busyOff(){$("#busy").hidden=true}
 function exportSheet(){curOpen={id:"exp",f:()=>exportSheet()};if(!P.clips.length)return;if(playing)pause();const b=sheet("📥 ייצוא הקליפ","הקליפ נבנה בתוך הטלפון ונשמר כקובץ MP4. איכות גבוהה לוקחת יותר זמן ויוצרת קובץ גדול יותר. בזמן הייצוא משאירים את האפליקציה פתוחה.");
   let q=+(localStorage.getItem("klip.q")||1080);chipGrid(b,[[720,"HD 720 · מהיר"],[1080,"Full HD 1080 · איכותי"]],q,x=>{q=x;localStorage.setItem("klip.q",x)});
   b.appendChild(el("div","row","אורך הקליפ: "+fmt(L.total)+" · "+P.clips.length+" קטעים"));
+  if(P.clips.some(isVid)&&"VideoDecoder" in window){const h=el("div","row");h.style.cssText="margin:10px 0 4px;font-weight:700;font-size:13.5px;color:var(--mut)";h.textContent="שיטת הייצוא";b.appendChild(h);
+    chipGrid(b,[["1","⚡ מהיר<small>קורא את הסרטון ברצף</small>"],["0","רגיל<small>איטי יותר, לגיבוי</small>"]],FAST_EXPORT?"1":"0",x=>{FAST_EXPORT=x==="1";try{localStorage.setItem("klip.fast",x)}catch(e){}}).classList.add("gridr")}
   btnRow(b,[["🎬 התחל ייצוא",()=>{shSnap=null;closeSheet();doExport(q)},1]])}
 async function pickVideoCfg(w,h,br){if(typeof VideoEncoder==="undefined")return null;
   for(const[codec,mx]of[["avc1.640033","avc"],["avc1.4d0033","avc"],["avc1.640028","avc"],["avc1.42002a","avc"],["avc1.42001f","avc"],["vp09.00.40.08","vp9"]])for(const hw of["prefer-hardware","no-preference"]){
@@ -3035,12 +3125,12 @@ async function doExport(q){layout();const total=L.total,oa=outAspect(),fps=30;le
       if(f%6===0){const el2=(performance.now()-t1)/1000,left=f>20?el2/(f+1)*(N-f):0;busyP(f/N,Math.round(f/N*100)+"%"+(left?" · נשארו בערך "+fmt(left):""));await sleep(0)}}
     await enc.flush();enc.close();mux.finalize();blob=new Blob([target.buffer],{type:"video/mp4"})
   }catch(e){err=e}
-  exporting=false;cv.width=pw;cv.height=ph;sizeTargets();try{lock&&lock.release()}catch(e){}redraw();
+  exporting=false;gcDec(new Set());cv.width=pw;cv.height=ph;sizeTargets();try{lock&&lock.release()}catch(e){}redraw();
   if(err){busyOff();if(err.message!=="cancel"){console.error(err);toast("הייצוא נכשל: "+(err.message||err),6000)}else toast("הייצוא בוטל");return}
   const d=new Date(),name="klip-chacham-"+d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+"-"+String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")+".mp4";
   const save=()=>{const a=el("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove()};
   const share=async()=>{try{const f=new File([blob],name,{type:"video/mp4"});await navigator.share({files:[f]})}catch(e){if(e&&e.name!=="AbortError")save()}};
-  busy("🎉 הקליפ מוכן!",fmt(total)+" · "+(blob.size/1048576).toFixed(1)+" MB · "+w+"×"+h,[["📤 שתף ליוטיוב, לוואטסאפ ועוד",share,1],["💾 שמור שוב",save],["סגור",busyOff]]);$("#bar").hidden=true;window.__lastExport=blob;save()}
+  busy("🎉 הקליפ מוכן!",fmt(total)+" · "+(blob.size/1048576).toFixed(1)+" MB · "+w+"×"+h+" · נוצר ב־"+fmt((performance.now()-t1)/1000),[["📤 שתף ליוטיוב, לוואטסאפ ועוד",share,1],["💾 שמור שוב",save],["סגור",busyOff]]);$("#bar").hidden=true;window.__lastExport=blob;save()}
 
 /* ---------- סידור התמונות והסרטונים בגרירה (לחיצה ארוכה ואז גרירה) ---------- */
 {const g=$("#grid");let st=null,dg=null,tm=0;
