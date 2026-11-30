@@ -165,7 +165,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 עדכן עכשיו</button>
-  <div class="ver">גרסה 0.16.0 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.17.0 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -3253,7 +3253,7 @@ const newer=(a,b)=>{a=a.split(".").map(Number);b=b.split(".").map(Number);for(le
 const CURV=verOf(document.documentElement.outerHTML);
 async function latestVer(){try{const r=await fetch(location.pathname+"?chk="+Date.now(),{cache:"no-store"});if(!r.ok)return"";return verOf(await r.text())}catch(e){return""}}
 let updReady="";
-async function autoUpdate(fromResume){if(exporting||!navigator.onLine)return;const v=await latestVer();if(!v||!newer(v,CURV))return;
+async function autoUpdate(fromResume){if(window.KlipApp||exporting||!navigator.onLine)return;const v=await latestVer();if(!v||!newer(v,CURV))return;
   let tried="";try{tried=sessionStorage.getItem("klip.tried")||""}catch(e){}
   if(tried===v){updReady=v;markUpd(v);return}            // כבר ניסינו – לא נכנסים ללולאה
   const idle=$("#edit").hidden&&$("#busy").hidden&&$("#sheet").hidden;
@@ -3264,18 +3264,25 @@ function markUpd(v){const b=$("#updB");b.textContent="🔄 גרסה חדשה "+v
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)autoUpdate(true)});
 setTimeout(()=>{try{const u=sessionStorage.getItem("klip.updated");if(u&&u===CURV){sessionStorage.removeItem("klip.updated");toast("האפליקציה עודכנה לגרסה "+CURV)}}catch(e){}autoUpdate(false)},1500);
 $("#updB").onclick=async()=>{const b=$("#updB"),cur=verOf(document.documentElement.outerHTML),t0=b.textContent;b.disabled=true;b.textContent="בודק…";
+  if(window.__appCheckUpdate){window.__appCheckUpdate(m=>{toast(m,5000);b.textContent=t0;b.disabled=false});return}   // בתוך אפליקציית האנדרואיד: העדכון הוא של האפליקציה עצמה
   try{const r=await fetch(location.pathname+"?chk="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const v=verOf(await r.text());
     if(v&&newer(v,cur)){b.textContent="⬇️ יש גרסה חדשה "+v+" · לחץ לעדכון";b.classList.add("pri");b.disabled=false;b.onclick=()=>{location.replace(location.pathname+"?v="+v)}}
     else{toast("האפליקציה מעודכנת · גרסה "+cur);b.textContent=t0;b.disabled=false}}
   catch(e){toast("אין חיבור. נסה שוב כשיש אינטרנט");b.textContent=t0;b.disabled=false}};
-async function checkInbox(){
+let inboxBusy=false;
+async function checkInbox(){if(inboxBusy)return;inboxBusy=true;try{await checkInbox1()}finally{inboxBusy=false}}
+window.__klipInbox=()=>{if(!exporting)checkInbox()};
+async function checkInbox1(){
+  if(window.__appShared){try{await window.__appShared()}catch(e){}}   // באפליקציית האנדרואיד: מה ששותף אליה נכנס לאותה תיבה
   if(!("caches" in window))return;let c,keys;try{c=await caches.open("klip-inbox");keys=await c.keys()}catch(e){return}
   if(!keys.length)return;const files=[];
   for(const k of keys){try{const r=await c.match(k);if(r){const b=await r.blob();let n="";try{n=decodeURIComponent(r.headers.get("x-name")||"")}catch(e){}
       files.push(new File([b],n||"song",{type:r.headers.get("content-type")||b.type||"",lastModified:Date.now()}))}}catch(e){}await c.delete(k)}
   try{history.replaceState(history.state,"",location.pathname)}catch(e){}
   if(!files.some(kindOf))return;
-  if(M.size||P.clips.length)await newClip();
+  // שיר שכבר מחכה (למשל מסטודיו חכם) + סרטונים/תמונות שמגיעים עכשיו = אותו קליפ. בכל מקרה אחר מתחילים קליפ חדש
+  const waitSong=M.size&&!P.clips.length&&[...M.values()].every(m=>m.kind==="audio")&&!files.some(f=>kindOf(f)==="audio");
+  if((M.size||P.clips.length)&&!waitSong)await newClip();
   const got=await addFiles(files,false);if(!got.length)return;
   if(got.some(m=>m.kind==="audio")){P.opts.fill=true;P.opts.full=true;P.opts.vmode="off";saveSoon();renderStart();
     if(!got.some(m=>m.kind!=="audio"))toast("השיר נכנס 🎵 עכשיו מוסיפים סרטון או תמונות, ולוחצים על יצירת הקליף",7000)}
