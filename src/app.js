@@ -599,8 +599,10 @@ function renderStart(){const all=[...M.values()],im=all.filter(m=>m.kind==="imag
   let p=0,l=0;for(const m of all){if(m.kind==="audio")continue;if(m.w>m.h*1.1)l++;else p++}
   const tip=$("#tipOri");tip.hidden=!(p&&l);if(p&&l)tip.textContent="💡 יש כאן "+p+" לאורך ו-"+l+" לרוחב. קליפ יוצא הכי יפה כשכולם באותו כיוון, אבל אל דאגה: אני משלים רקע מתאים לכל תמונה שלא מתאימה.";
   chipRow($("#styleC"),Object.entries(STYLES).map(([k,s])=>[k,s.n]),P.style,k=>{P.style=k;renderStart()});
-  chipRow($("#ratioC"),Object.entries(RATIO_N),isFree(startRatio)?"free":startRatio,k=>{startRatio=k==="free"?(isFree(startRatio)?startRatio:"1920:1080"):k;renderStart()});
-  {const fh=$("#ratioFree");fh.innerHTML="";if(isFree(startRatio))freeRow(fh,startRatio,x=>{startRatio=x})}
+  // הבחירה כאן חלה מיד גם על קליף שכבר נבנה (ולא רק על קליף חדש)
+  const useRatio=()=>{if(!P.clips.length)return;P.ratio=ratioVal(startRatio)?startRatio:autoRatio();P.clips.forEach(q=>{if(q.fa)autoFit(q)});fitCanvas();layout();saveSoon()};
+  chipRow($("#ratioC"),Object.entries(RATIO_N),isFree(startRatio)?"free":startRatio,k=>{startRatio=k==="free"?(isFree(startRatio)?startRatio:"1920:1080"):k;useRatio();renderStart()});
+  {const fh=$("#ratioFree");fh.innerHTML="";if(isFree(startRatio))freeRow(fh,startRatio,x=>{startRatio=x;useRatio()})}
   $("#lenSec").hidden=!vi;chipRow($("#lenC"),[["short","✂️ מקוצר חכם"],["full","🎬 מלא, באורך המקורי"]],P.opts.full?"full":"short",k=>{P.opts.full=k==="full";saveSoon();renderStart()});
   $("#dragTip").hidden=(im+vi)<2;
   chipRow($("#vmodeC"),[["auto","🎵 אוטומטי + רגעי דיבור"],["on","🔊 עם קול"],["off","🔇 בלי קול"]],P.opts.vmode||"auto",k=>{P.opts.vmode=k;P.vm={};P.clips.forEach(c=>{if(isVid(c))c.vol=defVol(media(c))});saveSoon();renderStart()});
