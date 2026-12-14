@@ -148,7 +148,8 @@ function detectBeats(buf){
 /* ---------- ציר הזמן ---------- */
 const media=c=>M.get(c.m);
 const isVid=c=>{const m=media(c);return m&&m.kind==="video"};
-const cdur=c=>isVid(c)?Math.max(.2,(c.b-c.a)/c.speed):c.dur;
+const lpN=c=>Math.max(1,Math.round(c.loop||1)),segD=c=>(c.b-c.a)/c.speed;
+const cdur=c=>isVid(c)?Math.max(.2,segD(c)*lpN(c)):c.dur;
 function layout(){const n=P.clips.length,s=[],T=[];let t=0;
   for(let i=0;i<n;i++){s[i]=t;const c=P.clips[i];let d=0;
     if(i<n-1&&c.tr&&c.tr.t!=="none")d=Math.max(0,Math.min(c.tr.d,.45*cdur(c),.45*cdur(P.clips[i+1])));
@@ -200,7 +201,7 @@ function fillToMusic(){layout();const ML=musicLen();if(ML<=0||!P.clips.length)re
     if(endFx&&endFx!=="fadeIn")P.clips[P.clips.length-1].fx=endFx;else if(st.end)P.clips[P.clips.length-1].fx=st.end}
   // הקטע האחרון נגמר יחד עם השיר
   for(let g=0;g<3;g++){const over=L.total-ML;if(over<=.02)break;const z=P.clips[P.clips.length-1];
-    if(cdur(z)-over>=.8){if(isVid(z))z.b-=over*z.speed;else z.dur-=over}
+    if(cdur(z)-over>=.8){if(isVid(z))z.b-=over*z.speed/lpN(z);else z.dur-=over}
     else if(z.rep&&P.clips.length>1){P.clips.pop();added--}else break;
     layout()}
   return added}
@@ -215,7 +216,7 @@ function fitToMusic(st,noStretch){st=st||STYLES[P.style]||STYLES.happy;layout();
   let S=0;for(let i=0;i<P.clips.length-1;i++){const c=P.clips[i];let T=L.T[i];const mid=S+cdur(c)-T/2;
     let b=nearest(beats,mid),d=b-mid;if(Math.abs(d)<=.7){
       if(!isVid(c)){if(c.dur+d>=1.2)c.dur+=d}
-      else if(!P.opts.full){const nb=c.b+d*c.speed;if(nb<=media(c).dur&&nb-c.a>=1.5*c.speed)c.b=nb}}
+      else if(!P.opts.full){const nb=c.b+d*c.speed/lpN(c);if(nb<=media(c).dur&&nb-c.a>=1.5*c.speed)c.b=nb}}
     layout();S=L.s[i+1]}
   layout()}
 function nearest(arr,x){let lo=0,hi=arr.length-1;while(hi-lo>1){const md=(lo+hi)>>1;if(arr[md]<x)lo=md;else hi=md}return Math.abs(arr[lo]-x)<Math.abs(arr[hi]-x)?arr[lo]:arr[hi]}
@@ -462,10 +463,13 @@ function imgTex(m){let e=TX.get(m.id);if(e){e.last=performance.now();return e}
 const VE=new Map();
 function vel(c){let e=VE.get(c.id);if(!e){e=el("video");e.playsInline=true;e.preload="auto";e.src=media(c).url;e.muted=true;VE.set(c.id,e)}return e}
 function gcVideos(keep){for(const[id,e]of VE)if(!keep.has(id)){try{e.pause();e.removeAttribute("src");e.load()}catch(x){}VE.delete(id)}}
-const srcT=(c,tau)=>c.rev?c.b-tau*c.speed:c.a+tau*c.speed;
+// לופים: הקטע [a,b] חוזר lpN פעמים; בבומרנג כל חזרה שנייה הולכת אחורה
+function loopU(c,tau){const n=lpN(c);if(n<=1)return[tau,false];const sg=Math.max(.05,segD(c));let k=Math.floor(tau/sg),r=tau-k*sg;if(k>=n){k=n-1;r=sg}if(k<0){k=0;r=0}const back=!!c.pp&&k%2===1;return[back?sg-r:r,back]}
+const backAt=(c,tau)=>!!c.rev!==loopU(c,tau)[1];
+const srcT=(c,tau)=>{const u=loopU(c,tau)[0];return c.rev?c.b-u*c.speed:c.a+u*c.speed};
 function syncVideo(c,tau,active){const e=vel(c),m=media(c);const st=clamp(srcT(c,tau),0,Math.max(0,m.dur-.04));
-  const v=active?effV(c):0;e.muted=v<=0||exporting;if(!e.muted)e.volume=v;
-  if(playing&&active&&!c.rev){e.playbackRate=clamp(c.speed,.1,8);if(e.paused){if(Math.abs(e.currentTime-st)>.06)e.currentTime=st;e.play().catch(()=>{})}else if(Math.abs(e.currentTime-st)>.4)e.currentTime=st}
+  const bk=backAt(c,tau),v=active&&!bk?effV(c):0;e.muted=v<=0||exporting;if(!e.muted)e.volume=v;
+  if(playing&&active&&!bk){e.playbackRate=clamp(c.speed,.1,8);if(e.paused){if(Math.abs(e.currentTime-st)>.06)e.currentTime=st;e.play().catch(()=>{})}else if(Math.abs(e.currentTime-st)>(lpN(c)>1?.25:.4))e.currentTime=st}
   else{if(!e.paused)e.pause();if(!e.seeking&&Math.abs(e.currentTime-st)>.04)e.currentTime=st}}
 async function seekExact(c,tau){const e=vel(c),m=media(c);if(e.readyState<1)await once(e,"loadedmetadata",6000);
   const st=clamp(srcT(c,tau),0,Math.max(0,m.dur-.05));
@@ -527,7 +531,7 @@ function gcDec(keep){for(const[id,d]of VD)if(!keep.has(id)){vdFree(d);VD.delete(
 function vdStart(d){try{if(d.dec&&d.dec.state!=="closed")d.dec.close()}catch(e){}for(const f of d.q)try{f.close()}catch(e){}d.q=[];d.fl=false;d.eof=false;
   const dec=new VideoDecoder({output:f=>{if(d.dec!==dec){f.close();return}let i=d.q.length;while(i>0&&d.q[i-1].timestamp>f.timestamp)i--;d.q.splice(i,0,f);d.got++;if(d.wake)d.wake()},error:e=>{if(d.dec===dec){d.err=e||new Error("decode");if(d.wake)d.wake()}}});
   dec.configure(d.cfg);d.dec=dec}
-async function vdOpen(c){const m=media(c);if(!FAST_EXPORT||m.noDec||c.rev||!("VideoDecoder" in window)||!m.file)return null;const I=await mp4Info(m);if(!I){m.noDec=true;return null}
+async function vdOpen(c){const m=media(c);if(!FAST_EXPORT||m.noDec||c.rev||(c.pp&&lpN(c)>1)||!("VideoDecoder" in window)||!m.file)return null;const I=await mp4Info(m);if(!I){m.noDec=true;return null}
   const cfg={codec:I.codec,codedWidth:I.w,codedHeight:I.h};if(I.desc)cfg.description=I.desc;
   if(!I.colr&&I.h<720)cfg.colorSpace={matrix:"smpte170m",primaries:"smpte170m",transfer:"smpte170m",fullRange:false};   // סרטון קטן בלי תיוג צבע: אותם צבעים שהנגן מציג
   try{const r=await VideoDecoder.isConfigSupported(cfg);if(!r||!r.supported){m.noDec=true;return null}}catch(e){m.noDec=true;return null}
@@ -740,17 +744,17 @@ addEventListener("resize",()=>{fitCanvas();redraw()});
 
 /* ---------- ציר הקטעים ---------- */
 function renderTL(){const h=$("#tl");h.innerHTML="";P.clips.forEach((c,i)=>{const m=media(c),d=el("button","cl"+(i===sel?" sel":""));
-    d.innerHTML='<img src="'+(m.thumb||"")+'"><span class="d">'+cdur(c).toFixed(1)+"</span>"+(m.kind==="video"?'<span class="v">🎞️</span>':"");
+    d.innerHTML='<img src="'+(m.thumb||"")+'"><span class="d">'+cdur(c).toFixed(1)+"</span>"+(m.kind==="video"?'<span class="v">🎞️</span>':"")+(isVid(c)&&lpN(c)>1?'<span class="lp">×'+lpN(c)+'</span>':"");
     d.onclick=()=>{sel=i;renderTL();renderTools();if(!(now()>=L.s[i]&&now()<L.s[i]+cdur(c)-(L.T[i]||0)))seek(L.s[i]+(i>0?L.T[i-1]:0)+.01)};h.appendChild(d);
     if(i<P.clips.length-1){const t=TR.find(x=>x[0]===c.tr.t)||TR[0],b=el("button","trb"+(c.tr.t==="none"?" off":""),'<img src="icons/tr/'+t[0]+'.jpg" alt="">');b.title=t[1];b.onclick=()=>{sel=i;renderTL();renderTools();openTool("trans")};h.appendChild(b)}});
   const a=el("button","addc","+");a.onclick=()=>pickFiles(true);h.appendChild(a);updTransport.c=-2;updTransport(now());
   const s=h.querySelector(".sel");if(s)s.scrollIntoView({block:"nearest",inline:"nearest"})}
 function renderMusicBar(){const n=P.tracks.length;$("#musicTx").textContent=n?(n===1?(M.get(P.tracks[0].m)||{}).name:n+" שירים")+" · "+fmt(musicLen()):"בלי מוזיקה · הקש כדי להוסיף שיר"}
 const TOOLS=[["add","➕","הוסף",1],["auto","🎲","סידור חכם",1],["ratio","📐","צורת מסך",1],["music","🎵","מוזיקה",1],["mix","🔉","קול",1],["viz","📊","גלי קול",1],0,
-  ["dur","⏱️","אורך"],["split","✂️","פיצול"],["trans","🔀","מעבר"],["bg","🖼️","רקע וגודל"],["adj","🎚️","התאמה"],["filt","🔮","פילטר"],["fx","🪄","אפקט"],["mot","🎥","תנועה"],["speed","⏩","מהירות"],["rot","⟳","סיבוב"],["flip","⇋","היפוך"],["dup","⧉","שכפול"],["mvL","◀","הזז"],["mvR","▶","הזז"],["del","🗑️","מחיקה"]];
+  ["dur","⏱️","אורך"],["split","✂️","פיצול"],["trans","🔀","מעבר"],["bg","🖼️","רקע וגודל"],["adj","🎚️","התאמה"],["filt","🔮","פילטר"],["fx","🪄","אפקט"],["mot","🎥","תנועה"],["speed","⏩","מהירות"],["loop","🔄","לופ"],["rot","⟳","סיבוב"],["flip","⇋","היפוך"],["dup","⧉","שכפול"],["mvL","◀","הזז"],["mvR","▶","הזז"],["del","🗑️","מחיקה"]];
 function renderTools(){const h=$("#tools");h.innerHTML="";const c=P.clips[sel];for(const t of TOOLS){if(!t){h.appendChild(el("div","sepv"));continue}
     const b=el("button","tool"+(t[3]?" g":""),"<i>"+t[1]+"</i>"+t[2]);let off=!t[3]&&!c;
-    if(c){const v=isVid(c);if(t[0]==="speed"||t[0]==="vol")off=!v;if(t[0]==="mvL")off=sel<=0;if(t[0]==="mvR")off=sel>=P.clips.length-1;if(t[0]==="trans")off=sel>=P.clips.length-1}
+    if(c){const v=isVid(c);if(t[0]==="speed"||t[0]==="vol"||t[0]==="loop")off=!v;if(t[0]==="mvL")off=sel<=0;if(t[0]==="mvR")off=sel>=P.clips.length-1;if(t[0]==="trans")off=sel>=P.clips.length-1}
     b.disabled=off;b.onclick=()=>openTool(t[0]);h.appendChild(b)}}
 
 /* ---------- חלון הכלים ---------- */
@@ -785,7 +789,7 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
   if(k==="dup"){pushUndo();const d=JSON.parse(JSON.stringify(c));d.id=uid();P.clips.splice(i+1,0,d);sel=i+1;return changed(true)}
   if(k==="del"){pushUndo();P.clips.splice(i,1);sel=Math.min(i,P.clips.length-1);closeSheet();return changed(true)}
   if(k==="mvL"||k==="mvR"){const j=i+(k==="mvL"?-1:1);if(j<0||j>=P.clips.length)return;pushUndo();[P.clips[i],P.clips[j]]=[P.clips[j],P.clips[i]];sel=j;return changed(true)}
-  if(k==="split"){const t=now(),tau=t-L.s[i];if(!(tau>.3&&cdur(c)-tau>.3)){toast("עמוד עם הסמן באמצע הקטע שרוצים לפצל");return}
+  if(k==="split"){const t=now(),tau=t-L.s[i];if(!(tau>.3&&cdur(c)-tau>.3)){toast("עמוד עם הסמן באמצע הקטע שרוצים לפצל");return}if(isVid(c)&&lpN(c)>1){toast("בסרטון עם לופים אי אפשר לפצל. החזר קודם את הלופים ל־1",4000);return}
     pushUndo();const d=JSON.parse(JSON.stringify(c));d.id=uid();if(isVid(c)){if(c.rev){const x=c.b-tau*c.speed;c.a=x;d.b=x}else{c.b=c.a+tau*c.speed;d.a=c.b}}else{d.dur=c.dur-tau;c.dur=tau}c.tr={t:"none",d:c.tr.d};P.clips.splice(i+1,0,d);return changed(true)}
   if(k==="dur"){const m=media(c);
     if(m.kind==="image"){const b=sheet("⏱️ כמה זמן התמונה מוצגת","גוררים כדי לקצר או להאריך את התמונה. הקליפ מתעדכן מיד.");slider(b,"אורך",.5,15,.1,c.dur,x=>x.toFixed(1)+" שנ'",x=>{c.dur=x;live()})}
@@ -820,6 +824,17 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
     const sl=slider(b,"מהירות",.1,8,.05,c.speed,x=>"x"+x.toFixed(2),x=>{c.speed=x;live();renderTL()});
     btnRow(b,[.25,.5,1,2,4].map(x=>["x"+x,()=>{c.speed=x;sl.value=x;sl.oninput()}]));
     chipGrid(b,[["f","▶️ רגיל"],["r","⏪ הפוך (מהסוף להתחלה)"]],c.rev?"r":"f",x=>{c.rev=x==="r";live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});return}
+  if(k==="loop"){const m=media(c);const b=sheet("🔄 לופ – חזרה על קטע","בוחרים קטע מתוך הסרטון (התחלה ואורך), ואז כמה פעמים הוא יחזור. \"בומרנג\" מנגן קדימה ואחורה לסירוגין, בלי קפיצה.");
+    const info=el("div","row");info.style.cssText="font-size:14px;margin:4px 0 8px;font-weight:600";b.appendChild(info);
+    const upd=()=>{info.textContent="קטע של "+segD(c).toFixed(1)+" שניות × "+lpN(c)+" = "+fmt(cdur(c))+" בקליף"};
+    const go=()=>{live();renderTL();upd();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()};
+    const sa=slider(b,"התחלת הקטע",0,Math.max(0,m.dur-.3),.05,c.a,x=>fmt(x),x=>{const len=c.b-c.a;c.a=x;c.b=Math.min(m.dur,x+len);if(c.b-c.a<.3)c.b=Math.min(m.dur,c.a+.3);sl.value=c.b-c.a;sl.oninput()});
+    const sl=slider(b,"אורך הקטע",.3,Math.max(.3,m.dur),.05,c.b-c.a,x=>x.toFixed(1)+" שנ׳",x=>{c.b=Math.min(m.dur,c.a+x);upd()});
+    sa.onchange=go;sl.onchange=go;
+    const n=slider(b,"כמה פעמים",1,50,1,lpN(c),x=>"×"+Math.round(x),x=>{c.loop=Math.round(x);upd()});n.onchange=go;
+    btnRow(b,[1,2,3,5,10,20,50].map(x=>["×"+x,()=>{c.loop=x;n.value=x;n.oninput();go()}]));
+    chipGrid(b,[["r","🔄 רגיל – שוב מההתחלה"],["p","בומרנג – הלוך וחזור"]],c.pp?"p":"r",x=>{c.pp=x==="p";go()});
+    const nt=el("div","row");nt.style.cssText="font-size:12.5px;color:var(--mut)";nt.textContent="בבומרנג, בחלק שהולך אחורה אין קול.";b.appendChild(nt);upd();return}
   if(k==="vol"||k==="mix")return mixSheet(k==="vol"&&c?c.m:null);
   if(k==="ratio"){const b=sheet("📐 צורת המסך","יוטיוב הוא מסך מלא לרוחב. שורטס וסטטוס הם לאורך. אפשר גם לכתוב מידה חופשית משלך.");
     const setR=x=>{P.ratio=x;P.clips.forEach(q=>{if(q.fa)autoFit(q)});fitCanvas();live();renderTL()};const fh=el("div");
@@ -944,9 +959,9 @@ async function pickAudioCfg(){if(typeof AudioEncoder==="undefined")return null;f
 async function mixAudio(total,note,SR){SR=SR||48000;const vids=P.clips.map((c,i)=>({c,i})).filter(x=>isVid(x.c)&&effV(x.c)>0);if(!P.tracks.length&&!vids.length)return null;
   for(const{c}of vids){const m=media(c);if(m.abuf===undefined){note("קורא את הקול של הסרטונים…");await vAudio(m)}}
   const oc=new OfflineAudioContext(2,Math.ceil(total*SR),SR);scheduleMusic(oc,oc.destination,0,0,total);
-  for(const{c,i}of vids){const m=media(c);if(!m.abuf)continue;const src=oc.createBufferSource(),g=oc.createGain();src.buffer=m.abuf;src.playbackRate.value=c.speed;src.connect(g);g.connect(oc.destination);
+  for(const{c,i}of vids){const m=media(c);if(!m.abuf)continue;const g=oc.createGain();g.connect(oc.destination);
     const s=L.s[i],d=cdur(c),fi=Math.max(.03,i>0?L.T[i-1]:0),fo=Math.max(.03,L.T[i]||0);const ev=effV(c);g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(ev,s+fi);g.gain.setValueAtTime(ev,Math.max(s+fi,s+d-fo));g.gain.linearRampToValueAtTime(0,s+d);
-    src.start(s,c.a,Math.max(.05,c.b-c.a))}
+    const n=lpN(c),sg=segD(c);for(let k=0;k<n;k++){if(c.pp&&k%2)continue;const src=oc.createBufferSource();src.buffer=m.abuf;src.playbackRate.value=c.speed;src.connect(g);src.start(s+k*sg,c.a,Math.max(.05,c.b-c.a))}}
   return await oc.startRendering()}
 /* ---------- קול לקובץ כשאין מקודד AAC (אייפון): מקליטים את הקול ב־MediaRecorder ושולפים ממנו את ה־AAC ---------- */
 const isApple=/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)&&!/Android/.test(navigator.userAgent);
