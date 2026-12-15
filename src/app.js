@@ -578,13 +578,13 @@ function renderClip(c,tau,target,slot){const m=media(c);let tex=null;
   if(!tex){gl.viewport(0,0,target.w,target.h);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);return false}
   const oa=target.w/target.h,sa=effAspect(c),Mx=rotM(c);let hw,hh;const fill=c.fit==="fill";
   if((sa>oa)!==fill){hw=oa/2;hh=hw/sa}else{hh=.5;hw=hh*sa}
-  hw*=c.scale;hh*=c.scale;const covers=hw>=oa/2-.002&&hh>=.498;
+  hw*=c.scale;hh*=c.scale;const ox=(c.ox||0)*hw,oy=(c.oy||0)*hh;const covers=hw-Math.abs(ox)>=oa/2-.002&&hh-Math.abs(oy)>=.498;
   const[z,px,py]=motionAt(c,clamp(tau/cdur(c),0,1),covers,oa);
   let bg=covers?0:(c.bg==="blur"?1:c.bg==="mirror"?3:2);
   if(bg===1){let u=PR.cover.u;pass(PR.cover,S1);bindTex(0,tex,u.uS);gl.uniformMatrix2fv(u.uM,false,Mx);gl.uniform2f(u.uSc,sa>oa?oa/sa:1,sa>oa?1:sa/oa);quadDraw();
     u=PR.blur.u;for(let i=0;i<2;i++){pass(PR.blur,S2);bindTex(0,S1.tex,u.uS);gl.uniform2f(u.uD,(1+i)/96,0);quadDraw();pass(PR.blur,S1);bindTex(0,S2.tex,u.uS);gl.uniform2f(u.uD,0,(1+i)/96);quadDraw()}}
   const fxk=FXK[c.fx]||0,dst=fxk?TC:target;const u=PR.clip.u;pass(PR.clip,dst);bindTex(0,tex,u.uS);bindTex(1,S1.tex,u.uBl);
-  gl.uniform1f(u.uOA,oa);gl.uniform1f(u.uZoom,z);gl.uniform1f(u.uPx,1/dst.h);gl.uniform2f(u.uFg,hw,hh);gl.uniform2f(u.uPan,px,py);gl.uniformMatrix2fv(u.uM,false,Mx);gl.uniform1i(u.uBg,bg);
+  gl.uniform1f(u.uOA,oa);gl.uniform1f(u.uZoom,z);gl.uniform1f(u.uPx,1/dst.h);gl.uniform2f(u.uFg,hw,hh);gl.uniform2f(u.uPan,px+ox,py+oy);gl.uniformMatrix2fv(u.uM,false,Mx);gl.uniform1i(u.uBg,bg);
   gl.uniform3fv(u.uCol,hex3(c.col));
   const f=FILT[c.filt]?FILT[c.filt][1]:{},a=c.adj||{},g=k=>(f[k]||0)+(a[k]||0);
   gl.uniform1f(u.uBr,g("br")*.5);gl.uniform1f(u.uCo,g("co"));gl.uniform1f(u.uSa,Math.max(-1,g("sa")));gl.uniform1f(u.uWa,g("wa"));gl.uniform1f(u.uVi,clamp(g("vi"),0,1));gl.uniform1f(u.uFa,clamp(g("fa"),0,1));
@@ -752,7 +752,7 @@ function renderTL(){const h=$("#tl");h.innerHTML="";P.clips.forEach((c,i)=>{cons
   const s=h.querySelector(".sel");if(s)s.scrollIntoView({block:"nearest",inline:"nearest"})}
 function renderMusicBar(){const n=P.tracks.length;$("#musicTx").textContent=n?(n===1?(M.get(P.tracks[0].m)||{}).name:n+" שירים")+" · "+fmt(musicLen()):"בלי מוזיקה · הקש כדי להוסיף שיר"}
 const TOOLS=[["add","➕","הוסף",1],["auto","🎲","סידור חכם",1],["ratio","📐","צורת מסך",1],["music","🎵","מוזיקה",1],["mix","🔉","קול",1],["viz","📊","גלי קול",1],0,
-  ["dur","⏱️","אורך"],["split","✂️","פיצול"],["trans","🔀","מעבר"],["bg","🖼️","רקע וגודל"],["adj","🎚️","התאמה"],["filt","🔮","פילטר"],["fx","🪄","אפקט"],["mot","🎥","תנועה"],["speed","⏩","מהירות"],["loop","🔄","לופ"],["rot","⟳","סיבוב"],["flip","⇋","היפוך"],["dup","⧉","שכפול"],["mvL","◀","הזז"],["mvR","▶","הזז"],["del","🗑️","מחיקה"]];
+  ["dur","⏱️","אורך"],["split","✂️","פיצול"],["trans","🔀","מעבר"],["bg","🖼️","גודל וחיתוך"],["adj","🎚️","התאמה"],["filt","🔮","פילטר"],["fx","🪄","אפקט"],["mot","🎥","תנועה"],["speed","⏩","מהירות"],["loop","🔄","לופ"],["rot","⟳","סיבוב"],["flip","⇋","היפוך"],["dup","⧉","שכפול"],["mvL","◀","הזז"],["mvR","▶","הזז"],["del","🗑️","מחיקה"]];
 function renderTools(){const h=$("#tools");h.innerHTML="";const c=P.clips[sel];for(const t of TOOLS){if(!t){h.appendChild(el("div","sepv"));continue}
     const b=el("button","tool"+(t[3]?" g":""),"<i>"+t[1]+"</i>"+t[2]);let off=!t[3]&&!c;
     if(c){const v=isVid(c);if(t[0]==="speed"||t[0]==="vol"||t[0]==="loop")off=!v;if(t[0]==="mvL")off=sel<=0;if(t[0]==="mvR")off=sel>=P.clips.length-1;if(t[0]==="trans")off=sel>=P.clips.length-1}
@@ -770,8 +770,14 @@ function closeSheet(keepTrail){if(!keepTrail){sheetTrail=[];sheetNow=null}libSto
 $("#shClose").onclick=()=>closeSheet();
 function sheetBack(){if(sheetTrail.length){const p=sheetTrail.pop();trailBack=true;curOpen=p;p.f();return}closeSheet()}
 $("#shBack").onclick=sheetBack;$("#shQ").onclick=()=>{$("#shHelp").hidden=!$("#shHelp").hidden};
-function slider(host,label,min,max,step,val,show,on){const r=el("div","row"),a=el("span",null,label),i=el("input"),v=el("span","val",show(val));i.type="range";i.min=min;i.max=max;i.step=step;i.value=val;
-  i.oninput=()=>{const x=+i.value;v.textContent=show(x);on(x)};r.append(a,i,v);host.appendChild(r);return i}
+function slider(host,label,min,max,step,val,show,on,fine){const r=el("div","row"),a=el("span",null,label),i=el("input"),v=el("span","val",show(val));i.type="range";i.min=min;i.max=max;i.step=fine?Math.min(step,fine):step;i.value=val;
+  i.oninput=()=>{const x=+i.value;v.textContent=show(x);on(x)};
+  if(fine){r.classList.add("fine");const mk=(sg,t)=>{const bt=el("button","fb",t);let tm=null,n=0;const dec=Math.max(0,-Math.floor(Math.log10(fine)+1e-9));
+      const stepOnce=()=>{const k=n>25?100:n>10?10:1;let x=clamp(+i.value+sg*fine*k,min,max);x=+x.toFixed(dec);i.value=x;i.oninput();n++};
+      const stop=()=>{if(tm){clearTimeout(tm);clearInterval(tm);tm=null;n=0;i.onchange&&i.onchange()}};
+      bt.addEventListener("pointerdown",e=>{e.preventDefault();n=0;stepOnce();tm=setTimeout(()=>{tm=setInterval(stepOnce,70)},420)});
+      for(const ev of["pointerup","pointerleave","pointercancel"])bt.addEventListener(ev,stop);bt.oncontextmenu=e=>e.preventDefault();return bt};
+    r.append(a,mk(-1,"−"),i,mk(1,"+"),v)}else r.append(a,i,v);host.appendChild(r);return i}
 function chipGrid(host,items,cur,on){const g=el("div","gridc");for(const[k,n]of items){const b=el("button","chip"+(k===cur?" on":""),n);b.dataset.k=k;b.onclick=()=>{g.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));b.classList.add("on");on(k)};g.appendChild(b)}host.appendChild(g);return g}
 function chipGroups(host,items,gi,cur,on){const gs=[];for(const it of items)if(!gs.includes(it[gi]))gs.push(it[gi]);const all=[];for(const g of gs){const h=el("div","row");h.style.cssText="margin:10px 0 4px;font-weight:700;font-size:13.5px;color:var(--mut)";h.textContent=g;host.appendChild(h);const gr=chipGrid(host,items.filter(it=>it[gi]===g).map(it=>[it[0],it.lbl]),cur,k=>{all.forEach(x=>x.querySelectorAll(".chip").forEach(q=>{if(q.dataset.k!==k)q.classList.remove("on")}));on(k)});all.push(gr)}}
 function btnRow(host,items){const r=el("div","row");r.style.flexWrap="wrap";for(const[n,f,pri]of items){const b=el("button","btn sm"+(pri?" pri":""),n);b.onclick=f;r.appendChild(b)}host.appendChild(r);return r}
@@ -793,20 +799,27 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
   if(k==="split"){const t=now(),tau=t-L.s[i];if(!(tau>.3&&cdur(c)-tau>.3)){toast("עמוד עם הסמן באמצע הקטע שרוצים לפצל");return}if(isVid(c)&&lpN(c)>1){toast("בסרטון עם לופים אי אפשר לפצל. החזר קודם את הלופים ל־1",4000);return}
     pushUndo();const d=JSON.parse(JSON.stringify(c));d.id=uid();if(isVid(c)){if(c.rev){const x=c.b-tau*c.speed;c.a=x;d.b=x}else{c.b=c.a+tau*c.speed;d.a=c.b}}else{d.dur=c.dur-tau;c.dur=tau}c.tr={t:"none",d:c.tr.d};P.clips.splice(i+1,0,d);return changed(true)}
   if(k==="dur"){const m=media(c);
-    if(m.kind==="image"){const b=sheet("⏱️ כמה זמן התמונה מוצגת","גוררים כדי לקצר או להאריך את התמונה. הקליפ מתעדכן מיד.");slider(b,"אורך",.5,15,.1,c.dur,x=>x.toFixed(1)+" שנ'",x=>{c.dur=x;live()})}
+    if(m.kind==="image"){const b=sheet("⏱️ כמה זמן התמונה מוצגת","גוררים כדי לקצר או להאריך את התמונה. הקליפ מתעדכן מיד.");slider(b,"אורך",.5,15,.1,c.dur,x=>x.toFixed(3)+" שנ'",x=>{c.dur=x;live()},.001)}
     else{const b=sheet("⏱️ חיתוך הסרטון","בוחרים מאיפה הסרטון מתחיל ואיפה הוא נגמר. התמונה קופצת למקום שבחרת כדי שתראה בדיוק.");
-      const s1=slider(b,"התחלה",0,m.dur,.05,c.a,fmtS,x=>{c.a=Math.min(x,c.b-.3);s1.value=c.a;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;redraw();inf()});
-      const s2=slider(b,"סוף",0,m.dur,.05,c.b,fmtS,x=>{c.b=Math.max(x,c.a+.3);s2.value=c.b;live();pos=Math.max(0,L.s[sel]+cdur(c)-.05);redraw();inf()});
-      const info=el("div","row");b.appendChild(info);const inf=()=>info.textContent="אורך הקטע בקליפ: "+cdur(c).toFixed(1)+" שניות (מתוך "+m.dur.toFixed(1)+")";inf()}return}
+      const s1=slider(b,"התחלה",0,m.dur,.05,c.a,fmtMs,x=>{c.a=Math.min(x,c.b-.3);s1.value=c.a;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;redraw();inf()},.001);
+      const s2=slider(b,"סוף",0,m.dur,.05,c.b,fmtMs,x=>{c.b=Math.max(x,c.a+.3);s2.value=c.b;live();pos=Math.max(0,L.s[sel]+cdur(c)-.05);redraw();inf()},.001);
+      const info=el("div","row");b.appendChild(info);const inf=()=>info.textContent="אורך הקטע בקליפ: "+cdur(c).toFixed(3)+" שניות (מתוך "+m.dur.toFixed(3)+")";inf()}return}
   if(k==="trans"){const b=sheet("🔀 המעבר לקטע הבא","בוחרים איך עוברים מהקטע הזה לקטע שאחריו. כל בחירה מתנגנת מיד כדי שתראה אותה.");
-    slider(b,"משך המעבר",.2,2.5,.05,c.tr.d,x=>x.toFixed(2)+" שנ'",x=>{c.tr.d=x;live()});
+    slider(b,"משך המעבר",.2,2.5,.05,c.tr.d,x=>x.toFixed(3)+" שנ'",x=>{c.tr.d=x;live()},.001);
     btnRow(b,[["🎲 מיקס אוטומטי: מעבר אחר בכל קטע",()=>{mixTrans();live();renderTL();openTool("trans");toast("כל קטע קיבל מעבר אחר. לחיצה נוספת מערבבת שוב",3500);previewTrans(sel)},1]]);
     btnRow(b,[["החל את המעבר הזה על כל הקטעים",()=>{P.clips.forEach(x=>x.tr={t:c.tr.t,d:c.tr.d});live();renderTL();toast("הוחל על כל הקליפ")}],["⏱️ החל את המשך הזה על כל המעברים",()=>{P.clips.forEach(x=>{if(x.tr)x.tr.d=c.tr.d});live();renderTL();toast("משך המעבר הוחל על כל הקליפ")}]]);
     TR.forEach(t=>t.lbl='<img class="trth" src="icons/tr/'+t[0]+'.jpg" alt="">'+t[1]);chipGroups(b,TR,4,c.tr.t,x=>{c.tr.t=x;live();renderTL();previewTrans(sel)});
     return}
-  if(k==="bg"){const b=sheet("🖼️ רקע וגודל","כשהתמונה לא ממלאת את המסך (למשל תמונה לרוחב בקליפ לאורך), בוחרים מה יהיה מסביב: רקע מטושטש מאותה תמונה, שיקוף שממשיך אותה, צבע, או למלא את כל המסך.");
+  if(k==="bg"){const b=sheet("🖼️ רקע, גודל וחיתוך","כשהתמונה לא ממלאת את המסך (למשל תמונה לרוחב בקליפ לאורך), בוחרים מה יהיה מסביב: רקע מטושטש מאותה תמונה, שיקוף שממשיך אותה, צבע, או למלא את כל המסך.");
     const cur=c.fit==="fill"?"fill":c.bg;chipGrid(b,[["blur","💧 רקע מטושטש"],["mirror","🪞 שיקוף"],["color","🎨 צבע"],["fill","⛶ מילוי מסך"]],cur,x=>{c.fa=false;if(x==="fill")c.fit="fill";else{c.fit="fit";c.bg=x}live()});
-    slider(b,"גודל",.5,2.5,.01,c.scale,x=>Math.round(x*100)+"%",x=>{c.scale=x;live()});
+    const hc=el("div","row");hc.style.cssText="margin:12px 0 2px;font-weight:700;font-size:15px";hc.textContent="✂️ חיתוך המסגרת (זום ומיקום)";b.appendChild(hc);
+    const nc=el("div","row");nc.style.cssText="font-size:12.5px;color:var(--mut)";nc.textContent="מגדילים את \"גודל\" כדי לחתוך את השוליים, ואז מזיזים ימינה/שמאלה ולמעלה/למטה כדי לבחור איזה חלק מהתמונה נשאר על המסך.";b.appendChild(nc);
+    const zs=slider(b,"גודל",.5,4,.01,c.scale,x=>Math.round(x*100)+"%",x=>{c.scale=x;live()},.005);
+    const xs=slider(b,"ימינה / שמאלה",-1,1,.01,c.ox||0,x=>Math.round(x*100)+"",x=>{c.ox=x;live()},.005);
+    const ys=slider(b,"למעלה / למטה",-1,1,.01,c.oy||0,x=>Math.round(x*100)+"",x=>{c.oy=x;live()},.005);
+    btnRow(b,[["⛶ מלא את המסך (חיתוך אוטומטי)",()=>{c.fa=false;c.fit="fill";c.scale=1;c.ox=0;c.oy=0;zs.value=1;xs.value=0;ys.value=0;zs.oninput();xs.oninput();ys.oninput();live()}],["↺ אפס",()=>{c.scale=1;c.ox=0;c.oy=0;zs.value=1;xs.value=0;ys.value=0;zs.oninput();xs.oninput();ys.oninput();live()}],
+      ["החל חיתוך על כל הקטעים",()=>{P.clips.forEach(x=>{x.scale=c.scale;x.ox=c.ox||0;x.oy=c.oy||0;x.fit=c.fit;x.fa=false});live();toast("הוחל על כל הקליפ")}]]);
+    const hr=el("div","row");hr.style.cssText="font-size:12.5px;color:var(--mut);margin-top:6px";hr.textContent="רוצה לשנות את גודל המסך של כל הקליפ (למשל מידה חופשית ברוחב × גובה)? זה בכלי \"📐 צורת מסך\" בשורת הכלים, או ב\"צורת המסך\" במסך הראשי.";b.appendChild(hr);
     const r=el("div","row");r.appendChild(el("span",null,"צבע רקע"));for(const col of["#000000","#ffffff","#1f1b2e","#f5e6c8","#7c3aed","#ec4899","#0ea5e9","#16a34a","#b45309"]){const s=el("button","sw"+(c.col===col?" on":""));s.style.background=col;s.onclick=()=>{c.col=col;c.fit="fit";c.bg="color";c.fa=false;r.querySelectorAll(".sw").forEach(x=>x.classList.remove("on"));s.classList.add("on");live()};r.appendChild(s)}b.appendChild(r);
     btnRow(b,[["החל את הרקע על כל הקטעים",()=>{P.clips.forEach(x=>{x.bg=c.bg;x.col=c.col;if(c.fit==="fill"){x.fit="fill";x.fa=false}});live();toast("הוחל על כל הקליפ")}]]);return}
   if(k==="adj"){const b=sheet("🎚️ התאמת התמונה","משנים בהירות, צבע ועוד. גוררים ורואים את השינוי מיד.");const sl=[];
@@ -822,17 +835,17 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
   if(k==="mot"){const b=sheet("🎥 תנועה","תנועה עדינה שנותנת חיים לתמונה: התקרבות, התרחקות או תזוזה לצד.");slider(b,"עוצמת התנועה",0,3,.05,c.mk==null?1:c.mk,x=>Math.round(x*100)+"%",x=>{c.mk=x;live()});chipGrid(b,Object.entries(MOT),c.motion,x=>{c.motion=x;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});
     btnRow(b,[["החל את העוצמה על כל הקטעים",()=>{P.clips.forEach(x=>x.mk=c.mk);live();toast("הוחל על כל הקליפ")}]]);return}
   if(k==="speed"){const b=sheet("⏩ מהירות וכיוון הסרטון","פחות מ-1 זה הילוך איטי, יותר מ-1 זה מהיר. \"הפוך\" מנגן את הסרטון מהסוף להתחלה. סרטון הפוך מתנגן בלי קול, ובתצוגה המקדימה הוא עלול לקפץ מעט; בקובץ המיוצא הוא חלק.");
-    const sl=slider(b,"מהירות",.1,8,.05,c.speed,x=>"x"+x.toFixed(2),x=>{c.speed=x;live();renderTL()});
+    const sl=slider(b,"מהירות",.1,8,.05,c.speed,x=>"x"+x.toFixed(2),x=>{c.speed=x;live();renderTL()},.01);
     btnRow(b,[.25,.5,1,2,4].map(x=>["x"+x,()=>{c.speed=x;sl.value=x;sl.oninput()}]));
     chipGrid(b,[["f","▶️ רגיל"],["r","⏪ הפוך (מהסוף להתחלה)"]],c.rev?"r":"f",x=>{c.rev=x==="r";live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});speedBox(b,c);return}
   if(k==="loop"){const m=media(c);const b=sheet("🔄 לופ – חזרה על קטע","בוחרים קטע מתוך הסרטון (התחלה ואורך), ואז כמה פעמים הוא יחזור. \"בומרנג\" מנגן קדימה ואחורה לסירוגין, בלי קפיצה.");
     const info=el("div","row");info.style.cssText="font-size:14px;margin:4px 0 8px;font-weight:600";b.appendChild(info);
-    const upd=()=>{info.textContent="קטע של "+segD(c).toFixed(1)+" שניות × "+lpN(c)+" = "+fmt(cdur(c))+" בקליף"};
+    const upd=()=>{info.textContent="קטע של "+segD(c).toFixed(3)+" שניות × "+lpN(c)+" = "+fmt(cdur(c))+" בקליף"};
     const go=()=>{live();renderTL();upd();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()};
-    const sa=slider(b,"התחלת הקטע",0,Math.max(0,m.dur-.3),.05,c.a,x=>fmt(x),x=>{const len=c.b-c.a;c.a=x;c.b=Math.min(m.dur,x+len);if(c.b-c.a<.3)c.b=Math.min(m.dur,c.a+.3);sl.value=c.b-c.a;sl.oninput()});
-    const sl=slider(b,"אורך הקטע",.3,Math.max(.3,m.dur),.05,c.b-c.a,x=>x.toFixed(1)+" שנ׳",x=>{c.b=Math.min(m.dur,c.a+x);upd()});
+    const sa=slider(b,"התחלת הקטע",0,Math.max(0,m.dur-.3),.05,c.a,x=>x.toFixed(3)+" שנ׳",x=>{const len=c.b-c.a;c.a=x;c.b=Math.min(m.dur,x+len);if(c.b-c.a<.3)c.b=Math.min(m.dur,c.a+.3);sl.value=c.b-c.a;sl.oninput()},.001);
+    const sl=slider(b,"אורך הקטע",.3,Math.max(.3,m.dur),.05,c.b-c.a,x=>x.toFixed(3)+" שנ׳",x=>{c.b=Math.min(m.dur,c.a+x);upd()},.001);
     sa.onchange=go;sl.onchange=go;
-    const sp=slider(b,"מהירות",.1,8,.05,c.speed,x=>"x"+x.toFixed(2),x=>{c.speed=x;upd()});sp.onchange=go;
+    const sp=slider(b,"מהירות",.1,8,.05,c.speed,x=>"x"+x.toFixed(2),x=>{c.speed=x;upd()},.01);sp.onchange=go;
     btnRow(b,[.25,.5,1,2,4].map(x=>["x"+x,()=>{c.speed=x;sp.value=x;sp.oninput();go()}]));
     const n=slider(b,"כמה פעמים",1,50,1,lpN(c),x=>"×"+Math.round(x),x=>{c.loop=Math.round(x);upd()});n.onchange=go;
     btnRow(b,[1,2,3,5,10,20,50].map(x=>["×"+x,()=>{c.loop=x;n.value=x;n.oninput();go()}]));
@@ -867,7 +880,7 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
     slider(b,"מספר עמודות",8,64,1,z.n,x=>String(x),x=>{z.n=x;live()});
     slider(b,"שקיפות",.1,1,.01,z.op,x=>Math.round(x*100)+"%",x=>{z.op=x;live()});return}
   if(k==="music")return musicSheet()}
-const fmtS=x=>x.toFixed(1)+" שנ'";
+const fmtS=x=>x.toFixed(1)+" שנ'",fmtMs=x=>x.toFixed(3)+" שנ'";
 /* ---------- ספריות המוזיקה: הספרייה שלי, המנגינות המובנות, וקישור לספריית יוטיוב ---------- */
 let libA=null,libCur="",libUrl="",MYLIB=[],pickLib=false,libInto=false;const LIBPID="__lib";
 const noExt=n=>String(n||"").replace(/\.[a-z0-9]{2,5}$/i,"");
