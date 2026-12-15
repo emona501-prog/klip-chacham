@@ -43,7 +43,11 @@ const FX=[["none","בלי אפקט",0,"בסיסי"],
 ["zoomIn","זום איטי פנימה",26,"תנועה"],["zoomOut","זום איטי החוצה",27,"תנועה"]];
 const FXK=Object.fromEntries(FX.map(t=>[t[0],t[2]]));
 const TRK=Object.fromEntries(TR.map(t=>[t[0],t[3]]));
-const FILT={none:["מקורי",{}],bright:["בהיר",{br:.07,co:.06,sa:.1}],warm:["חם",{wa:.5,sa:.08,br:.02}],cool:["קריר",{wa:-.5,co:.05}],story:["סיפור",{fa:.35,wa:.25,sa:-.15}],vintage:["וינטג'",{ta:.45,tint:[1.08,.95,.75],fa:.2,vi:.35}],bw:["שחור לבן",{sa:-1,co:.12}],drama:["דרמטי",{co:.3,sa:-.2,vi:.5,br:-.03}],gold:["זהוב",{wa:.8,co:.1,sa:.2,vi:.2}],dream:["חלומי",{fa:.25,br:.08,sa:.15}]};
+const FILT={none:["מקורי",{}],bright:["בהיר",{br:.08,co:.15,sa:.3}],warm:["חם",{wa:.9,sa:.12,br:.02,sp:.25,shc:[.45,.35,.3],hic:[1,.75,.45]}],cool:["קריר",{wa:-.9,co:.1,sa:-.05,sp:.25,shc:[.2,.35,.55],hic:[.75,.9,1]}],
+  story:["סיפור",{fa:.3,wa:.45,sa:-.3,vi:.45,co:.1,sp:.3,shc:[.35,.28,.22],hic:[1,.88,.7]}],vintage:["וינטג'",{ta:.55,tint:[1.12,.96,.72],fa:.35,vi:.6,co:.1}],bw:["שחור לבן",{sa:-1,co:.3,vi:.25}],
+  drama:["דרמטי",{co:.5,sa:-.35,vi:.75,br:-.06,sp:.35,shc:[.15,.3,.4],hic:[1,.8,.6]}],gold:["זהוב",{wa:1.1,sa:.3,co:.15,vi:.3,ta:.2,tint:[1.15,.98,.6]}],dream:["חלומי",{fa:.3,br:.1,sa:.25,ta:.2,tint:[1.05,.92,1.1],vi:.2}],
+  cine:["קולנוע",{co:.25,sa:.1,sp:.55,shc:[.05,.4,.5],hic:[1,.7,.4],vi:.4}],noir:["נואר",{sa:-1,co:.7,vi:.9,br:-.05}],summer:["קיץ",{wa:.5,sa:.45,br:.06,co:.1}],winter:["חורף",{wa:-.7,sa:-.35,br:.08,fa:.15}],
+  pink:["ורוד רך",{ta:.3,tint:[1.12,.9,1.05],fa:.2,br:.06,sa:.1}],retro:["רטרו 80",{sp:.6,shc:[.4,.1,.6],hic:[1,.6,.4],sa:.3,co:.2}],pop:["צבעוני חזק",{sa:.7,co:.3}]};
 const MOT={none:"בלי תנועה",in:"זום פנימה",out:"זום החוצה",left:"תזוזה שמאלה",right:"תזוזה ימינה",up:"תזוזה למעלה",down:"תזוזה למטה"};
 const ADJ=[["br","בהירות"],["co","ניגודיות"],["sa","רוויה"],["wa","חמימות"],["vi","הצללת פינות"],["fa","דהייה"]];
 
@@ -243,6 +247,7 @@ function beatGrid(total){const out=[];for(const s of musicSegs(total)){const bb=
 
 /* ---------- WebGL ---------- */
 const cv=$("#cv");let gl,PR={},TA,TB,TC,S1,S2,quad,vtex=[],curT=0,vizTex=null,vizEdit=false,vizSz=null;
+const FS_IMG="precision mediump float;varying vec2 v;uniform sampler2D uS;void main(){gl_FragColor=texture2D(uS,v);}";
 const VS="attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}";
 const FS_CLIP=`#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -250,15 +255,16 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec2 v;uniform sampler2D uS,uBl;uniform float uOA,uZoom,uPx;uniform vec2 uFg,uPan;uniform mat2 uM;uniform int uBg;uniform vec3 uCol,uTint;uniform vec4 uCr;
-uniform float uBr,uCo,uSa,uWa,uVi,uFa,uTa;
-vec3 adj(vec3 c){c+=uBr;c=(c-.5)*(1.+uCo)+.5;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.+uSa);c.r+=uWa*.1;c.b-=uWa*.1;c=mix(c,vec3(l)*uTint,uTa);c=mix(c,(c-.5)*.62+.56,uFa);return clamp(c,0.,1.);}
+uniform float uBr,uCo,uSa,uWa,uVi,uFa,uTa,uSp;uniform vec3 uShc,uHic;
+vec3 adj(vec3 c){c+=uBr;c=(c-.5)*(1.+uCo)+.5;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.+uSa);c*=vec3(1.+.22*uWa,1.+.05*uWa,1.-.28*uWa);
+l=clamp(dot(c,vec3(.299,.587,.114)),0.,1.);c=mix(c,vec3(l)*uTint,uTa);c+=uSp*((1.-l)*(uShc-.5)*.55+l*(uHic-.5)*.45);c=mix(c,(c-.5)*.62+.56,uFa);return clamp(c,0.,1.);}
 void main(){vec2 p=(v-.5)*vec2(uOA,1.);vec2 q=(p-uPan)/uZoom;vec2 s=q/(2.*uFg);vec2 d=(abs(s)-.5)*2.*uFg*uZoom;float od=max(d.x,d.y);
 vec2 sc=uCr.xy+(s+.5)*uCr.zw-.5;vec3 fg=adj(texture2D(uS,uM*sc+.5).rgb);vec3 bg=uCol;
 if(uBg==1){vec2 b=(v-.5)/1.1+.5;bg=texture2D(uBl,vec2(b.x,1.-b.y)).rgb*.7;}
 else if(uBg==3){vec2 m=1.-abs(mod(s+.5,2.)-1.);bg=adj(texture2D(uS,uM*(uCr.xy+m*uCr.zw-.5)+.5).rgb)*.62;}
 if(uBg!=0)bg*=1.-exp(-max(od,0.)*42.)*.5;
 float a=1.-smoothstep(-uPx,uPx,od);vec3 c=mix(bg,fg,a);
-float r=length(v-.5)*1.41;c*=1.-uVi*r*r*.85;gl_FragColor=vec4(c,1.);}`;
+float r=length(v-.5)*1.41;c*=1.-clamp(uVi*1.25,0.,1.)*smoothstep(.25,1.05,r);gl_FragColor=vec4(c,1.);}`;
 const FS_COVER="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;uniform sampler2D uS;uniform mat2 uM;uniform vec2 uSc;uniform vec4 uCr;void main(){gl_FragColor=texture2D(uS,uM*(uCr.xy+((v-.5)*uSc+.5)*uCr.zw-.5)+.5);}";
 const FS_BLUR="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;uniform sampler2D uS;uniform vec2 uD;void main(){vec2 u=vec2(v.x,1.-v.y);vec4 c=texture2D(uS,u)*.227;c+=(texture2D(uS,u+uD*1.385)+texture2D(uS,u-uD*1.385))*.3162;c+=(texture2D(uS,u+uD*3.231)+texture2D(uS,u-uD*3.231))*.0703;gl_FragColor=c;}";
 const FS_TR=`#ifdef GL_FRAGMENT_PRECISION_HIGH
@@ -348,17 +354,17 @@ vec3 T(vec2 u){return texture2D(uS,vec2(u.x,1.-u.y)).rgb;}
 vec3 Z(vec2 u,float sc){return T(mr(.5+(u-.5)/sc));}
 float spark(vec2 uv,float n,float t,float sd){vec2 g=uv*vec2(n*uOA,n);vec2 id=floor(g);vec2 f=fract(g)-.5;float h=hash(id+sd);if(h<.28)return 0.;vec2 d=f-(vec2(hash(id+sd+1.3),hash(id+sd+2.7))-.5)*.5;float tw=pow(max(0.,sin(t*(1.5+h*3.)+h*40.)),6.);float sz=.6+h;d/=sz;return (exp(-dot(d,d)*190.)+.6*(exp(-abs(d.x)*70.)*exp(-abs(d.y)*7.)+exp(-abs(d.y)*70.)*exp(-abs(d.x)*7.)))*tw;}
 float bok(vec2 uv,float n,float t,float sd){uv.y+=t;vec2 g=uv*vec2(n*uOA,n);vec2 id=floor(g);vec2 f=fract(g)-.5;float h=hash(id+sd);if(h<.5)return 0.;float r=length(f-(vec2(hash(id+sd+1.3),hash(id+sd+2.7))-.5)*.4);float R=.12+.14*hash(id+sd+4.1);return smoothstep(R,R-.03,r)*(.35+.65*smoothstep(R-.09,R,r))*(.55+.45*sin(uT*2.*h+h*30.));}
-float dots(vec2 uv,float n,float t,float sd){uv.y-=t;uv.x+=sin(uv.y*6.+sd)*.02;vec2 g=uv*vec2(n*uOA,n);vec2 id=floor(g);vec2 f=fract(g)-.5;float h=hash(id+sd);if(h<.4)return 0.;float r=length(f-(vec2(hash(id+sd+1.3),hash(id+sd+2.7))-.5)*.6);float R=.05+.09*h;return smoothstep(R,R*.2,r)*(.5+.5*h);}
+float dots(vec2 uv,float n,float t,float sd){uv.y-=t;uv.x+=sin(uv.y*6.+sd)*.02;vec2 g=uv*vec2(n*uOA,n);vec2 id=floor(g);vec2 f=fract(g)-.5;float h=hash(id+sd);if(h<.4)return 0.;float r=length(f-(vec2(hash(id+sd+1.3),hash(id+sd+2.7))-.5)*.6);float R=.07+.11*h;return smoothstep(R,R*.2,r)*(.6+.4*h);}
 vec4 conf(vec2 uv,float n,float t,float sd){float col=floor(uv.x*n*uOA);float sp=.22+.3*hash(vec2(col,sd));vec2 g=vec2(uv.x*n*uOA,(uv.y-t*sp)*n*.6+hash(vec2(col,sd+3.))*7.);vec2 id=floor(g);vec2 f=fract(g)-.5;float h=hash(id+sd);if(h<.55)return vec4(0.);float a=t*(2.+h*4.)+h*20.;vec2 d=vec2(f.x*cos(a)-f.y*sin(a),f.x*sin(a)+f.y*cos(a));float hy=.03+.1*abs(cos(t*3.+h*9.));return vec4(pal(h*7.)*(.75+.25*cos(t*3.+h*9.)),step(abs(d.x),.24)*step(abs(d.y),hy));}
-float hrt(vec2 uv,float n,float t,float sd){uv.y+=t;uv.x+=sin(uv.y*5.+sd)*.03;vec2 g=uv*vec2(n*uOA,n);vec2 id=floor(g);vec2 f=fract(g)-.5;float h=hash(id+sd);if(h<.5)return 0.;vec2 d=(f-(vec2(hash(id+sd+1.3),hash(id+sd+2.7))-.5)*.4)/(.11+.1*h);return 1.-smoothstep(-.1,.1,heartS(d));}
+float hrt(vec2 uv,float n,float t,float sd){uv.y+=t;uv.x+=sin(uv.y*5.+sd)*.03;vec2 g=uv*vec2(n*uOA,n);vec2 id=floor(g);vec2 f=fract(g)-.5;float h=hash(id+sd);if(h<.5)return 0.;vec2 d=(f-(vec2(hash(id+sd+1.3),hash(id+sd+2.7))-.5)*.4)/(.15+.12*h);return 1.-smoothstep(-.1,.1,heartS(d));}
 vec3 fw(vec2 p,float t){vec3 c=vec3(0.);for(int b=0;b<3;b++){float fb=float(b);float tt=t/1.7+fb*.37;float id=floor(tt);float lt=fract(tt);vec2 ctr=vec2((hash(vec2(id,fb))-.5)*uOA*.7,(hash(vec2(id,fb+5.))-.5)*.5-.1);vec3 col=pal(hash(vec2(id,fb+9.)));float rad=(1.-exp(-lt*4.))*.3;float fade=(1.-lt)*(1.-lt)*min(1.,lt*9.);for(int i=0;i<18;i++){float fi=float(i);float a=fi*.349+hash(vec2(id,fi))*.3;float rr=rad*(.55+.45*hash(vec2(fi,id+fb)));vec2 q=ctr+vec2(cos(a),sin(a))*rr+vec2(0.,lt*lt*.07);float d=length(p-q);c+=col*fade*.00013/(d*d+.00007);}}return c;}
-void main(){vec2 p=(v-.5)*vec2(uOA,1.);float r=length(p);float dg=length(vec2(uOA,1.))*.5;float bt=exp(-uB*6.);float te=uD-uT;vec3 c;
-if(uFx==1){float sc=1.+.09*bt;c=vec3(Z(v,sc+.02*bt).r,Z(v,sc).g,Z(v,sc-.012*bt).b);}
-else if(uFx==2){float a=sin(uT*2.3)*.04;vec2 d=vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a))/1.1;c=T(mr(d/vec2(uOA,1.)+.5+vec2(sin(uT*1.7)*.01,0.)));}
-else if(uFx==3){c=mix(T(v),Z(v,1.+uB*.4),(1.-uB)*(1.-uB)*.5);}
-else if(uFx==4){float o=.035*sin(uT*3.);c=T(v)*.5+T(mr(v+vec2(o,o*.3)))*.27+T(mr(v-vec2(o,o*.3)))*.23;}
-else if(uFx==5){float o=.005+.022*bt;c=vec3(T(mr(v+vec2(o,0.))).r,T(v).g,T(mr(v-vec2(o,0.))).b);}
-else if(uFx==6){c=T(v);float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.+.4*bt)*(1.+.85*exp(-uB*9.));}
+void main(){vec2 p=(v-.5)*vec2(uOA,1.);float r=length(p);float dg=length(vec2(uOA,1.))*.5;float bt=exp(-uB*3.2);float te=uD-uT;vec3 c;
+if(uFx==1){float sc=1.+.15*bt;c=vec3(Z(v,sc+.03*bt).r,Z(v,sc).g,Z(v,sc-.02*bt).b);c*=1.+.12*bt;}
+else if(uFx==2){float a=sin(uT*2.3)*.07;vec2 d=vec2(p.x*cos(a)-p.y*sin(a),p.x*sin(a)+p.y*cos(a))/1.1;c=T(mr(d/vec2(uOA,1.)+.5+vec2(sin(uT*1.7)*.01,0.)));}
+else if(uFx==3){c=mix(T(v),Z(v,1.+uB*.5),(1.-uB)*(1.-uB)*.75)*(1.+.15*bt);}
+else if(uFx==4){float o=.05*sin(uT*3.)+.03*bt;c=T(v)*.42+T(mr(v+vec2(o,o*.3)))*.3+T(mr(v-vec2(o,o*.3)))*.28;}
+else if(uFx==5){float o=.006+.04*bt;c=vec3(T(mr(v+vec2(o,0.))).r,T(v).g,T(mr(v-vec2(o,0.))).b);}
+else if(uFx==6){c=T(v);float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.+.6*bt)*(1.+1.1*exp(-uB*6.));}
 else if(uFx==7||uFx==31){float k=uFx==7?clamp(te/1.3,0.,1.):clamp(uT/1.1,0.,1.);float R=k*k*dg*1.1;c=T(v)*(1.-smoothstep(R-.02,R,r));c+=vec3(.55,.45,1.)*exp(-abs(r-R)*45.)*.6*(1.-k)*step(.001,k);}
 else if(uFx==8){vec2 d=v-.5;c=T(mr(.5+d*(1.+.75*r*r)/1.22));c*=1.-smoothstep(dg*.8,dg*1.05,r)*.7;}
 else if(uFx==9){c=mix(vec3(1.),T(v),smoothstep(0.,.9,uT));}
@@ -369,14 +375,14 @@ else if(uFx==13||uFx==14){float k=uFx==13?smoothstep(0.,.9,uT):smoothstep(0.,.9,
 else if(uFx==15){vec2 e2=min(v,1.-v)*vec2(uOA,1.);float d=min(e2.x,e2.y);float n=(vn(v*vec2(30.*uOA,30.))-.5)*.02+(vn(v*vec2(8.*uOA,8.))-.5)*.028+(vn(v*vec2(90.*uOA,90.))-.5)*.006;vec3 paper=vec3(.97,.95,.9)*(.88+.12*vn(v*vec2(160.*uOA,160.)));c=T(mr(.5+(v-.5)/.9));c=mix(paper,c,smoothstep(.058+n,.064+n,d));c=mix(vec3(.02),c,smoothstep(.026+n*.7,.03+n*.7,d));}
 else if(uFx==16){float t=floor(uT*16.);c=T(v+vec2(0.,(hash(vec2(t,1.))-.5)*.004));float l=dot(c,vec3(.3,.59,.11));c=mix(c,l*vec3(1.08,.95,.76),.7);c+=(hash(v*vec2(640.,360.)+t)-.5)*.16;float x0=hash(vec2(t,7.));c+=.3*smoothstep(.0018,0.,abs(v.x-x0))*step(.55,hash(vec2(t,3.)));c*=(.88+.12*hash(vec2(t,5.)))*(1.-r*r*.55);}
 else if(uFx==17){float ft=floor(uT*30.);float off=(hash(vec2(floor(v.y*240.),ft))-.5)*.004;float yb=fract(uT*.27);float bi=smoothstep(.07,0.,abs(v.y-yb));off+=bi*.035*(hash(vec2(floor(v.y*90.),ft))-.3);c=vec3(T(mr(v+vec2(off+.005,0.))).r,T(mr(v+vec2(off,0.))).g,T(mr(v+vec2(off-.005,0.))).b);c*=.9+.1*sin(v.y*700.);c+=(hash(v*300.+ft)-.5)*.08+bi*.08;}
-else if(uFx==18){c=T(v);float s=spark(v,7.,uT,1.)+spark(v+.13,11.,uT*1.3,7.)*.8+spark(v+.31,17.,uT*1.7,13.)*.55;c+=vec3(1.,.92,.65)*s*1.7;}
-else if(uFx==19){c=T(v);float b=bok(v,4.,uT*.05,1.)*.5+bok(v+.2,6.5,uT*.08,5.)*.42+bok(v+.4,10.,uT*.11,9.)*.32;c=1.-(1.-c)*(1.-vec3(1.,.93,.75)*b);}
+else if(uFx==18){c=T(v);float s=spark(v,5.,uT,1.)*1.3+spark(v+.13,8.,uT*1.3,7.)+spark(v+.31,13.,uT*1.7,13.)*.75;c+=vec3(1.,.92,.65)*s*3.;c*=.94;}
+else if(uFx==19){c=T(v);float b=bok(v,3.,uT*.09,1.)*.95+bok(v+.2,5.,uT*.13,5.)*.8+bok(v+.4,8.,uT*.17,9.)*.6;c=1.-(1.-c*.9)*(1.-vec3(1.,.9,.7)*clamp(b,0.,1.));}
 else if(uFx==20){c=T(v);vec4 a=conf(v,9.,uT,1.);vec4 b=conf(v+.37,14.,uT*1.2,6.);c=mix(c,b.rgb,b.a*.9);c=mix(c,a.rgb,a.a);}
-else if(uFx==21){c=T(v);float s=dots(v,7.,uT*.11,1.)+dots(v+.3,12.,uT*.16,4.)*.8+dots(v+.6,20.,uT*.22,8.)*.6;c=mix(c,vec3(1.),clamp(s,0.,1.)*.92);}
+else if(uFx==21){c=T(v);float s=dots(v,5.,uT*.14,1.)*1.2+dots(v+.3,9.,uT*.2,4.)+dots(v+.6,15.,uT*.28,8.)*.8;c=mix(c*vec3(.92,.96,1.05),vec3(1.),clamp(s*1.4,0.,1.));}
 else if(uFx==22){c=T(v)*.82+fw(p,uT);}
 else if(uFx==23){c=T(v);vec3 l=vec3(0.);for(int i=0;i<5;i++){float fi=float(i);vec2 q=vec2(sin(uT*(.7+fi*.23)+fi*2.)*.45*uOA,cos(uT*(.9+fi*.17)+fi)*.42);l+=pal(fi*.2+uT*.07)*exp(-dot(p-q,p-q)*7.)*(.4+.5*bt);}c=1.-(1.-c)*(1.-clamp(l,0.,1.));}
 else if(uFx==24){c=T(v);float q=v.x+v.y*.45;float x0=fract(uT/2.4)*2.2-.4;c+=vec3(1.,.97,.9)*(exp(-sq((q-x0)*9.))*.5+exp(-sq((q-x0)*40.))*.5);}
-else if(uFx==25){c=T(v);float h=hrt(v,5.,uT*.07,1.)+hrt(v+.3,8.,uT*.1,6.)*.8;c=mix(c,vec3(1.,.25,.5),clamp(h,0.,1.)*.85);}
+else if(uFx==25){c=T(v);float h=hrt(v,3.5,uT*.12,1.)+hrt(v+.3,6.,uT*.16,6.)*.9;c=mix(c,vec3(1.,.22,.48),clamp(h,0.,1.)*.95);}
 else if(uFx==26){c=Z(v,1.+.28*clamp(uT/max(uD,.01),0.,1.));}
 else if(uFx==27){c=Z(v,1.28-.28*clamp(uT/max(uD,.01),0.,1.));}
 else if(uFx==28){float t=floor(uT*24.);vec2 o=(vec2(hash(vec2(t,1.)),hash(vec2(t,2.)))-.5)*(.012+.03*bt);c=Z(v+o,1.06);}
@@ -454,7 +460,7 @@ function mkTex(){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.t
 function mkTarget(w,h){const tex=mkTex();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);const fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);gl.bindFramebuffer(gl.FRAMEBUFFER,null);return{fb,tex,w,h}}
 function freeTarget(t){if(t){gl.deleteFramebuffer(t.fb);gl.deleteTexture(t.tex)}}
 function initGL(){gl=cv.getContext("webgl",{alpha:false,antialias:false,premultipliedAlpha:false,powerPreference:"high-performance"});if(!gl)throw new Error("המכשיר לא תומך בגרפיקה הנדרשת");
-  PR={clip:prog(FS_CLIP),cover:prog(FS_COVER),blur:prog(FS_BLUR),tr:prog(FS_TR),tr2:prog(FS_TR2),fx:prog(FS_FX),viz:prog(FS_VIZ)};vizTex=mkTex();
+  PR={clip:prog(FS_CLIP),cover:prog(FS_COVER),blur:prog(FS_BLUR),tr:prog(FS_TR),tr2:prog(FS_TR2),fx:prog(FS_FX),viz:prog(FS_VIZ),img:prog(FS_IMG)};vizTex=mkTex();
   quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   S1=mkTarget(96,96);S2=mkTarget(96,96);vtex=[mkTex(),mkTex()];TA=TB=TC=null;TX.clear();sizeTargets()}
 function sizeTargets(){if(TA&&TA.w===cv.width&&TA.h===cv.height)return;freeTarget(TA);freeTarget(TB);freeTarget(TC);TA=mkTarget(cv.width,cv.height);TB=mkTarget(cv.width,cv.height);TC=mkTarget(cv.width,cv.height)}
@@ -581,10 +587,10 @@ async function decSeek(c,tau){let d=VD.get(c.id);const m=media(c);
   catch(e){console.warn("fast export off for",m.name,e);m.noDec=true;if(d){vdFree(d)}return false}}
 
 function rotM(c){const k=((c.rot%4)+4)%4;const R=[[1,0,0,1],[0,-1,1,0],[-1,0,0,-1],[0,1,-1,0]][k];let[a,b,cc,d]=R;if(c.flip){a=-a;b=-b}return new Float32Array([a,b,cc,d])}
-function motionAt(c,p,fill,oa){const mk=c.mk==null?1:c.mk,k=(fill?1:.5)*mk;const zb=fill?1+.12*mk:1;switch(c.motion){
-  case"in":return[1+.13*k*p,0,0];case"out":return[1+.13*k*(1-p),0,0];
-  case"left":return[zb,(.5-p)*.1*oa*k,0];case"right":return[zb,(p-.5)*.1*oa*k,0];
-  case"up":return[zb,0,(.5-p)*.1*k];case"down":return[zb,0,(p-.5)*.1*k];default:return[1,0,0]}}
+function motionAt(c,p,fill,oa){const mk=c.mk==null?1:c.mk,k=(fill?1:.75)*mk;const zb=fill?1+.16*mk:1;p=p*p*(3-2*p)*.6+p*.4;switch(c.motion){
+  case"in":return[1+.2*k*p,0,0];case"out":return[1+.2*k*(1-p),0,0];
+  case"left":return[zb,(.5-p)*.15*oa*k,0];case"right":return[zb,(p-.5)*.15*oa*k,0];
+  case"up":return[zb,0,(.5-p)*.15*k];case"down":return[zb,0,(p-.5)*.15*k];default:return[1,0,0]}}
 function hex3(h){const n=parseInt((h||"#000000").slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
 /* מצייר קטע אחד אל יעד */
 function renderClip(c,tau,target,slot){const m=media(c);let tex=null;
@@ -604,7 +610,7 @@ function renderClip(c,tau,target,slot){const m=media(c);let tex=null;
   gl.uniform3fv(u.uCol,ce?[.06,.05,.1]:hex3(c.col));gl.uniform4fv(u.uCr,cq);
   const f=FILT[c.filt]?FILT[c.filt][1]:{},a=c.adj||{},g=k=>(f[k]||0)+(a[k]||0);
   gl.uniform1f(u.uBr,g("br")*.5);gl.uniform1f(u.uCo,g("co"));gl.uniform1f(u.uSa,Math.max(-1,g("sa")));gl.uniform1f(u.uWa,g("wa"));gl.uniform1f(u.uVi,clamp(g("vi"),0,1));gl.uniform1f(u.uFa,clamp(g("fa"),0,1));
-  gl.uniform1f(u.uTa,f.ta||0);gl.uniform3fv(u.uTint,f.tint||[1,1,1]);quadDraw();
+  gl.uniform1f(u.uTa,clamp((f.ta||0)+(a.ta||0),0,1));gl.uniform3fv(u.uTint,f.tint||[1,1,1]);gl.uniform1f(u.uSp,f.sp||0);gl.uniform3fv(u.uShc,f.shc||[.5,.5,.5]);gl.uniform3fv(u.uHic,f.hic||[.5,.5,.5]);quadDraw();
   if(fxk){const x=PR.fx.u;pass(PR.fx,target);bindTex(0,TC.tex,x.uS);const fs=c.fxs||1;gl.uniform1f(x.uT,tau*fs);gl.uniform1f(x.uD,cdur(c)*fs);gl.uniform1f(x.uI,c.fxi==null?1:c.fxi);gl.uniform1f(x.uB,beatPhase(curT));gl.uniform1f(x.uOA,oa);gl.uniform1i(x.uFx,fxk);quadDraw()}
   return true}
 let BG={k:"",a:[]};
@@ -614,7 +620,7 @@ function drawFrame(t){if(!gl)return;sizeTargets();const f=frameAt(t);curT=t;
   if(!f){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);return}
   const A=P.clips[f.a];renderClip(A,f.t-L.s[f.a],TA,0);let k=0,p=0;
   if(f.b>=0){const B=P.clips[f.b];renderClip(B,f.t-L.s[f.b],TB,1);k=TRK[A.tr.t];if(k==null||k<0)k=0;p=f.p}
-  const pr=k>=19?PR.tr2:PR.tr,u=pr.u;pass(pr,null,cv.width,cv.height);bindTex(0,TA.tex,u.uA);bindTex(1,(f.b>=0?TB:TA).tex,u.uB);gl.uniform1f(u.uP,p);gl.uniform1f(u.uOA,cv.width/cv.height);gl.uniform1i(u.uT,k);quadDraw();drawViz(t)}
+  const pr=k>=19?PR.tr2:PR.tr,u=pr.u;pass(pr,null,cv.width,cv.height);bindTex(0,TA.tex,u.uA);bindTex(1,(f.b>=0?TB:TA).tex,u.uB);gl.uniform1f(u.uP,p);gl.uniform1f(u.uOA,cv.width/cv.height);gl.uniform1i(u.uT,k);quadDraw();drawViz(t);drawTexts(t)}
 /* ---------- גלי קול: ניתוח המוזיקה וציור ---------- */
 const VIZ_T=[["none","בלי"],["bars","עמודות"],["mirror","עמודות כפולות"],["wave","גל"],["line","קו דופק"],["led","אקולייזר קלאסי"],["circle","עיגול"],["dots","נקודות"],["frame","מסגרת"],["rings","טבעות"]];
 const VIZ_C=[["classic","קלאסי"],["rainbow","צבעוני"],["gold","זהב"],["silver","כסף"],["neon","ניאון"],["fire","אש"],["white","לבן"],["brand","סגול"],["crystal","קריסטל"],["ice","קרח"]];
@@ -767,7 +773,7 @@ function renderTL(){const h=$("#tl");h.innerHTML="";P.clips.forEach((c,i)=>{cons
   const a=el("button","addc","+");a.onclick=()=>pickFiles(true);h.appendChild(a);updTransport.c=-2;updTransport(now());
   const s=h.querySelector(".sel");if(s)s.scrollIntoView({block:"nearest",inline:"nearest"})}
 function renderMusicBar(){const n=P.tracks.length;$("#musicTx").textContent=n?(n===1?(M.get(P.tracks[0].m)||{}).name:n+" שירים")+" · "+fmt(musicLen()):"בלי מוזיקה · הקש כדי להוסיף שיר"}
-const TOOLS=[["add","➕","הוסף",1],["auto","🎲","סידור חכם",1],["ratio","📐","צורת מסך",1],["music","🎵","מוזיקה",1],["mix","🔉","קול",1],["viz","📊","גלי קול",1],0,
+const TOOLS=[["add","➕","הוסף",1],["auto","🎲","סידור חכם",1],["ratio","📐","צורת מסך",1],["music","🎵","מוזיקה",1],["mix","🔉","קול",1],["viz","📊","גלי קול",1],["text","✏️","טקסט",1],0,
   ["dur","⏱️","אורך"],["split","✂️","פיצול"],["trans","🔀","מעבר"],["crop","⛶","גזירה"],["bg","🖼️","גודל וחיתוך"],["adj","🎚️","התאמה"],["filt","🔮","פילטר"],["fx","🪄","אפקט"],["mot","🎥","תנועה"],["speed","⏩","מהירות"],["loop","🔄","לופ"],["rot","⟳","סיבוב"],["flip","⇋","היפוך"],["dup","⧉","שכפול"],["mvL","◀","הזז"],["mvR","▶","הזז"],["del","🗑️","מחיקה"]];
 function renderTools(){const h=$("#tools");h.innerHTML="";const c=P.clips[sel];for(const t of TOOLS){if(!t){h.appendChild(el("div","sepv"));continue}
     const b=el("button","tool"+(t[3]?" g":""),"<i>"+t[1]+"</i>"+t[2]);let off=!t[3]&&!c;
@@ -782,7 +788,7 @@ function sheet(title,help){const was=!$("#sheet").hidden;
   sheetNow=curOpen;trailBack=false;navGuard();$("#shBack").hidden=false;shSnap=snap();$("#shT").textContent=title;$("#shHelp").textContent=help||"";$("#shHelp").hidden=true;$("#shQ").hidden=!help;const b=$("#shB");b.innerHTML="";$("#sheet").hidden=false;$("#edit").classList.add("sh");requestAnimationFrame(shFit);return b}
 function shFit(){const o=!$("#sheet").hidden;$("#edit").style.paddingBottom=o?$("#sheet").offsetHeight+"px":"";fitCanvas()}
 try{new ResizeObserver(shFit).observe($("#sheet"))}catch(e){}
-function closeSheet(keepTrail){if(!keepTrail){sheetTrail=[];sheetNow=null}libStop();vizEdit=false;cv.style.touchAction="";if(cropEdit)cropEnd();if($("#sheet").hidden)return;$("#sheet").hidden=true;$("#edit").classList.remove("sh");shFit();if(shSnap&&shSnap!==snap()){undo.push(shSnap);if(undo.length>40)undo.shift();redo=[];updUndo();renderTL()}shSnap=null}
+function closeSheet(keepTrail){if(!keepTrail){sheetTrail=[];sheetNow=null}libStop();vizEdit=false;cv.style.touchAction="";if(cropEdit)cropEnd();if(txOv)txEnd();if($("#sheet").hidden)return;$("#sheet").hidden=true;$("#edit").classList.remove("sh");shFit();if(shSnap&&shSnap!==snap()){undo.push(shSnap);if(undo.length>40)undo.shift();redo=[];updUndo();renderTL()}shSnap=null}
 $("#shClose").onclick=()=>closeSheet();
 function sheetBack(){if(sheetTrail.length){const p=sheetTrail.pop();trailBack=true;curOpen=p;p.f();return}closeSheet()}
 $("#shBack").onclick=sheetBack;$("#shQ").onclick=()=>{$("#shHelp").hidden=!$("#shHelp").hidden};
@@ -847,7 +853,7 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
   if(k==="fx"){const b=sheet("🪄 אפקט על הקטע","אפקט שרץ על כל הקטע: נצנוצים, קונפטי, מסגרת נייר, פעימה לפי קצב המוזיקה ועוד. כל בחירה מתנגנת מיד. אפקטי \"קצב\" פועמים לפי הביט של השיר.");
     btnRow(b,[["🎲 מיקס אוטומטי: אפקטים שונים לאורך הקליף",()=>{mixFx();live();renderTL();openTool("fx");toast("האפקטים פוזרו לאורך הקליף. לחיצה נוספת מערבבת שוב",3500)},1]]);
     btnRow(b,[["החל את האפקט הזה על כל הקטעים",()=>{P.clips.forEach(x=>{x.fx=c.fx;x.fxs=c.fxs;x.fxi=c.fxi});live();toast("הוחל על כל הקליפ")}],["הסר מכל הקטעים",()=>{P.clips.forEach(x=>x.fx="none");live();toast("האפקטים הוסרו")}]]);
-    slider(b,"מהירות",.25,3,.05,c.fxs||1,x=>"x"+x.toFixed(2),x=>{c.fxs=x;live()});slider(b,"עוצמה",0,1.6,.02,c.fxi==null?1:c.fxi,x=>Math.round(x*100)+"%",x=>{c.fxi=x;live()});
+    slider(b,"מהירות",.25,3,.05,c.fxs||1,x=>"x"+x.toFixed(2),x=>{c.fxs=x;live()});slider(b,"עוצמה",0,2,.02,c.fxi==null?1:c.fxi,x=>Math.round(x*100)+"%",x=>{c.fxi=x;live()});
     FX.forEach(t=>t.lbl=t[1]);chipGroups(b,FX,3,c.fx||"none",x=>{c.fx=x;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});return}
   if(k==="mot"){const b=sheet("🎥 תנועה","תנועה עדינה שנותנת חיים לתמונה: התקרבות, התרחקות או תזוזה לצד.");slider(b,"עוצמת התנועה",0,3,.05,c.mk==null?1:c.mk,x=>Math.round(x*100)+"%",x=>{c.mk=x;live()});chipGrid(b,Object.entries(MOT),c.motion,x=>{c.motion=x;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});
     btnRow(b,[["החל את העוצמה על כל הקטעים",()=>{P.clips.forEach(x=>x.mk=c.mk);live();toast("הוחל על כל הקליפ")}]]);return}
@@ -873,6 +879,7 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
     const vn=el("div","row");vn.style.cssText="font-size:12.5px;color:var(--mut);margin-bottom:6px";vn.textContent="כל סיבוב של הלופ מנגן את כל הקטע לפי וריאציה, והן מתחלפות לפי הסדר שבחרת. למשל 20 סיבובים עם 2 וריאציות = 10 מכל אחת. האורך הכולל מחושב לבד.";b.appendChild(vn);
     const vg=el("div","gridc");vg.style.gridTemplateColumns="1fr 1fr";const drawV=()=>{vg.innerHTML="";const cur=c.vars||[];for(const v of LVARS){const k=cur.indexOf(v[0]);const bt=el("button","chip"+(k>=0?" on":""),(k>=0?(k+1)+". ":"")+v[1]);bt.onclick=()=>{const a=(c.vars||[]).slice(),x=a.indexOf(v[0]);if(x>=0)a.splice(x,1);else a.push(v[0]);c.vars=a;drawV();go()};vg.appendChild(bt)}};drawV();b.appendChild(vg);
     btnRow(b,[["נקה וריאציות",()=>{c.vars=[];drawV();go()}]]);return}
+  if(k==="text")return textList();
   if(k==="crop")return cropStart(c);
   if(k==="vol"||k==="mix")return mixSheet(k==="vol"&&c?c.m:null);
   if(k==="ratio"){const b=sheet("📐 צורת המסך","יוטיוב הוא מסך מלא לרוחב. שורטס וסטטוס הם לאורך. אפשר גם לכתוב מידה חופשית משלך.");
@@ -1043,7 +1050,7 @@ function parseMp4Audio(u){const dv=new DataView(u.buffer,u.byteOffset,u.byteLeng
   return{asc,sr:sr||ts,ch:ch||2,ts,S,u}}
 
 let cancelExp=false;
-async function doExport(q){layout();const total=L.total,oa=outAspect(),fps=30;let w,h;if(oa>=1){h=q;w=Math.round(q*oa/2)*2}else{w=q;h=Math.round(q/oa/2)*2}
+async function doExport(q){try{await Promise.race([Promise.all([...new Set((P.texts||[]).map(x=>x.f))].map(fontLoad)),sleep(8000)])}catch(e){}layout();const total=L.total,oa=outAspect(),fps=30;let w,h;if(oa>=1){h=q;w=Math.round(q*oa/2)*2}else{w=q;h=Math.round(q/oa/2)*2}
   const vc=await pickVideoCfg(w,h,q>=1080?8e6:4.5e6);if(!vc){toast("המכשיר הזה לא תומך בייצוא וידאו. נסה לעדכן את האפליקציה או את Chrome",5000);return}
   if((P.tracks.length&&mG()>0||P.clips.some(c=>isVid(c)&&effV(c)>0))&&!(await pickAudioCfg())&&!recMime()&&!confirm("שים לב: הדפדפן הזה לא יודע להכניס קול לקובץ הווידאו, ולכן הקליף ייצא בלי מוזיקה.\n\nבאייפון: צריך לעדכן את ה־iPhone לגרסה החדשה ביותר (iOS 26 ומעלה) ולפתוח בספארי.\nבאנדרואיד: לפתוח בכרום.\n\nלייצא בכל זאת בלי קול?"))return;
   exporting=true;cancelExp=false;let lock=null;try{lock=await navigator.wakeLock.request("screen")}catch(e){}
@@ -1339,6 +1346,138 @@ function cropDrag(c){let st=null;
   const up=()=>{st=null};cropOv.addEventListener("pointerup",up);cropOv.addEventListener("pointercancel",up)}
 function cropEnd(){const c=cropStart.c;cropEdit=null;cancelAnimationFrame(cropRaf);if(cropOv){cropOv.remove();cropOv=null}
   if(c&&c.cr&&JSON.stringify(c.cr)!==cropStart.before){c.fa=false;if(c.cr.some(x=>x>.001))toast("⛶ הגזירה נשמרה",2000)}cropStart.info=null;live();redraw()}
+
+/* ---------- טקסט: פונטים, עיצוב והנפשות כניסה/יציאה ---------- */
+const FONTS=[["SecularOne","סקולר"],["Rubik","רוביק"],["Heebo","היבו שחור"],["SuezOne","סואץ"],["VarelaRound","וראלה עגול"],["Fredoka","פרדוקה"],["PlaypenSansHebrew","כתב יד"],["Karantina","קרנטינה"],["AmaticSC","אמטיק"],["FrankRuhlLibre","פרנק רוהל"],["DavidLibre","דוד"],["Bellefair","בלפייר"],["Alef","אלף"],["NotoRashiHebrew","כתב רש״י"],["Solitreo","סוליטראו"],
+  ["RubikBubbles","בועות"],["RubikGlitch","גליץ'"],["RubikWetPaint","צבע נוזל"],["RubikPuddles","שלוליות"],["RubikBeastly","מפלצתי"],["RubikMoonrocks","סלעי ירח"],["RubikVinyl","ויניל"],["RubikGemstones","יהלומים"],["RubikDoodleShadow","שרבוט צל"],["RubikBurned","שרוף"],["RubikStorm","סערה"],["RubikSprayPaint","ספריי"],["RubikMarkerHatch","טוש"],["RubikIso","תלת־ממד"],["RubikScribble","קשקוש"],["RubikMaze","מבוך"],["RubikMicrobe","חיידקים"],["RubikDirt","מלוכלך"],["Rubik80sFade","שנות ה־80"],["RubikPixels","פיקסלים"]];
+const FST={};// מצב טעינה לכל פונט
+function fontLoad(f){if(FST[f])return FST[f];const ff=new FontFace("kf_"+f,"url(fonts/"+f+".woff2)");FST[f]=ff.load().then(x=>{document.fonts.add(x);FST[f].ok=true;redraw();return true}).catch(()=>false);return FST[f]}
+const fontOk=f=>FST[f]&&FST[f].ok;
+const TGRAD={none:null,gold:["#fff7cc","#ffd54a","#c8921a","#ffe9a0"],silver:["#ffffff","#d9dde3","#8e96a3","#f1f3f6"],fire:["#fff36b","#ff9a1f","#e0251b"],rainbow:"rainbow",ocean:["#c9f6ff","#36c6f0","#1b5fd1"],pink:["#ffe1f1","#ff6fb5","#b5179e"],mint:["#eafff5","#4ee6a5","#0f9d6b"],sunset:["#ffd36e","#ff7a59","#a73cff"]};
+const TGRAD_N=[["none","צבע אחד"],["gold","זהב"],["silver","כסף"],["fire","אש"],["rainbow","קשת"],["ocean","ים"],["pink","ורוד"],["mint","מנטה"],["sunset","שקיעה"]];
+const TANIM=[["none","בלי"],["fade","דעיכה"],["up","מלמטה"],["down","מלמעלה"],["right","מימין"],["left","משמאל"],["zoom","זום"],["pop","קפיצה"],["bounce","נפילה עם קפיץ"],["spin","סיבוב"],["blur","טשטוש"],["type","מכונת כתיבה"],["letters","אות אחר אות"],["drop","אותיות נופלות"],["wipe","חשיפה"],["flip","היפוך"],["stretch","מתיחה"],["glitch","גליץ'"],["neon","הבהוב ניאון"]];
+const TLOOP=[["none","בלי"],["beat","פועם עם הביט"],["pulse","נושם"],["float","מרחף"],["wave","גל באותיות"],["swing","מתנדנד"],["shake","רועד"],["glowp","זוהר פועם"],["hue","צבעים מתחלפים"],["blink","מהבהב"]];
+const TCOL=["#ffffff","#000000","#ffd54a","#ff4d6d","#ff9a1f","#4ee6a5","#36c6f0","#a855f7","#ec4899","#8b5a2b"];
+const TPRESET=[["gold","✨ זהב מלכותי",{f:"FrankRuhlLibre",grad:"gold",stw:.25,stc:"#5a3a00",sh:.6,gl:.3,box:0,ai:"zoom",ao:"fade",lp:"glowp"}],
+  ["neon","💡 ניאון",{f:"VarelaRound",grad:"none",col:"#ffffff",stw:0,sh:0,gl:1,glc:"#ec4899",box:0,ai:"neon",ao:"neon",lp:"glowp"}],
+  ["comic","💥 קומיקס",{f:"RubikBubbles",grad:"none",col:"#ffd54a",stw:.6,stc:"#000000",sh:.8,gl:0,box:0,ai:"pop",ao:"zoom",lp:"swing"}],
+  ["movie","🎬 קולנועי",{f:"Bellefair",grad:"silver",stw:0,sh:.7,gl:.15,box:0,ai:"blur",ao:"fade",lp:"none"}],
+  ["kids","🧒 ילדים",{f:"Fredoka",grad:"rainbow",stw:.35,stc:"#ffffff",sh:.5,gl:0,box:0,ai:"bounce",ao:"pop",lp:"wave"}],
+  ["sub","📺 כתובית",{f:"Heebo",grad:"none",col:"#ffffff",stw:0,sh:0,gl:0,box:2,boxc:"#000000",boxa:.6,ai:"fade",ao:"fade",lp:"none",sz:.05,y:.86}],
+  ["fire","⚡ אש",{f:"RubikBurned",grad:"fire",stw:.2,stc:"#3a0a00",sh:.5,gl:.6,glc:"#ff7a00",box:0,ai:"glitch",ao:"blur",lp:"beat"}],
+  ["party","🎉 מסיבה",{f:"RubikBeastly",grad:"sunset",stw:.3,stc:"#2a0040",sh:.6,gl:.3,box:0,ai:"drop",ao:"spin",lp:"beat"}],
+  ["love","💖 חתונה",{f:"PlaypenSansHebrew",grad:"pink",stw:0,sh:.4,gl:.5,glc:"#ffb3d9",box:0,ai:"letters",ao:"fade",lp:"float"}],
+  ["clean","מינימלי",{f:"Rubik",grad:"none",col:"#ffffff",stw:0,sh:.35,gl:0,box:0,ai:"up",ao:"down",lp:"none"}],
+  ["holy","🕯️ קודש",{f:"NotoRashiHebrew",grad:"gold",stw:0,sh:.5,gl:.4,glc:"#ffd54a",box:0,ai:"type",ao:"fade",lp:"none"}],
+  ["tag","תגית צבעונית",{f:"SecularOne",grad:"none",col:"#ffffff",stw:0,sh:0,gl:0,box:2,boxc:"#a855f7",boxa:.95,ai:"wipe",ao:"wipe",lp:"none"}]];
+const TXL=()=>P.texts||(P.texts=[]);
+function newText(at){const t=now(),i=selIdx(t);const d=Math.min(4,Math.max(1.5,L.total-t||3));
+  const x={id:uid(),t:"הטקסט שלך",s:clamp(at!=null?at:t,0,Math.max(0,L.total-.5)),d,f:"SecularOne",sz:.075,col:"#ffffff",grad:"none",stw:.25,stc:"#000000",sh:.5,gl:0,glc:"",box:0,boxc:"#000000",boxa:.55,x:.5,y:.5,rot:0,op:1,ai:"pop",ao:"fade",ad:.6,lp:"none",al:"center"};TXL().push(x);return x}
+function selIdx(t){layout();for(let i=P.clips.length-1;i>=0;i--)if(t>=L.s[i])return i;return 0}
+const ease=p=>1-Math.pow(1-p,3),eBack=p=>{const c=1.7;return 1+(c+1)*Math.pow(p-1,3)+c*Math.pow(p-1,2)},eEl=p=>p<=0?0:p>=1?1:Math.pow(2,-10*p)*Math.sin((p*10-.75)*2.094)+1,
+  eBounce=p=>{const n=7.5625,d=2.75;if(p<1/d)return n*p*p;if(p<2/d)return n*(p-=1.5/d)*p+.75;if(p<2.5/d)return n*(p-=2.25/d)*p+.9375;return n*(p-=2.625/d)*p+.984375};
+function graphemes(s){if(window.Intl&&Intl.Segmenter){return[...new Intl.Segmenter("he",{granularity:"grapheme"}).segment(s)].map(x=>x.segment)}const o=[];for(const ch of s){if(/[֑-ׇ]/.test(ch)&&o.length)o[o.length-1]+=ch;else o.push(ch)}return o}
+let TXC=null,TXX=null,txTex=null,txBox={};
+function drawTexts(t){const list=(P.texts||[]).filter(x=>t>=x.s&&t<=x.s+x.d&&x.t.trim());if(!list.length)return;
+  const W=cv.width,H=cv.height;if(!TXC){TXC=document.createElement("canvas");TXX=TXC.getContext("2d")}if(TXC.width!==W||TXC.height!==H){TXC.width=W;TXC.height=H}
+  const c=TXX;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);for(const x of list){try{drawText1(c,x,t,W,H)}catch(e){}}
+  if(!PR.img)return;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.useProgram(PR.img.p);gl.activeTexture(gl.TEXTURE0);if(!txTex)txTex=mkTex();gl.bindTexture(gl.TEXTURE_2D,txTex);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,TXC);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.uniform1i(PR.img.u.uS,0);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);quadDraw();gl.disable(gl.BLEND)}
+function hexA(h,a){const n=parseInt((h||"#000000").slice(1),16);return"rgba("+(n>>16&255)+","+(n>>8&255)+","+(n&255)+","+a+")"}
+function drawText1(c,x,t,W,H){const lt=t-x.s,ad=Math.max(.05,Math.min(x.ad||.6,x.d/2)),pin=clamp(lt/ad,0,1),pout=clamp((x.d-lt)/ad,0,1);
+  if(!fontOk(x.f))fontLoad(x.f);const px=Math.max(6,x.sz*H),fam=fontOk(x.f)?'"kf_'+x.f+'"':"sans-serif";c.font=px+"px "+fam;c.textBaseline="middle";
+  const lines=x.t.split("\n"),lh=px*1.22,ws=lines.map(l=>c.measureText(l).width),mw=Math.max(...ws),th=lh*lines.length;
+  // מצב הנפשה: in ואז out
+  const st={a:1,dx:0,dy:0,sx:1,sy:1,r:0,blur:0,cut:1,type:1,let:null,glitch:0,flick:1,wipe:1};
+  const apply=(k,p,isOut)=>{const e=ease(p);switch(k){case"fade":st.a*=p;break;case"up":st.dy+=(1-e)*H*.12*(isOut?-1:1);st.a*=Math.min(1,p*2);break;case"down":st.dy-=(1-e)*H*.12*(isOut?-1:1);st.a*=Math.min(1,p*2);break;
+      case"right":st.dx+=(1-e)*W*.4;st.a*=Math.min(1,p*2);break;case"left":st.dx-=(1-e)*W*.4;st.a*=Math.min(1,p*2);break;case"zoom":{const s=isOut?e:eBack(p);st.sx*=s;st.sy*=s;st.a*=Math.min(1,p*3);break}
+      case"pop":{const s=isOut?e:eEl(p);st.sx*=s;st.sy*=s;break}case"bounce":st.dy-=(1-(isOut?e:eBounce(p)))*H*.5;st.a*=Math.min(1,p*4);break;case"spin":st.r+=(1-e)*Math.PI*1.5;st.sx*=e;st.sy*=e;break;
+      case"blur":st.blur=Math.max(st.blur,(1-e)*px*.4);st.a*=p;st.sx*=1+(1-e)*.15;st.sy*=1+(1-e)*.15;break;case"type":st.type=Math.min(st.type,p);break;case"letters":case"drop":st.let={k,p};break;
+      case"wipe":st.wipe=Math.min(st.wipe,e);break;case"flip":st.sy*=e;break;case"stretch":st.sx*=1+(1-e)*2;st.sy*=.6+.4*e;st.a*=p;break;
+      case"glitch":if(p<1){st.glitch=1-p;st.dx+=(Math.random()-.5)*W*.06*(1-p);st.a*=Math.random()<.25*(1-p)?.2:1}break;case"neon":if(p<1){st.flick=(Math.random()<.5+.5*p)?1:.15}break}};
+  if(lt<ad)apply(x.ai,pin,false);if(x.d-lt<ad)apply(x.ao,pout,true);
+  // אפקט מתמשך
+  const bp=beatPhase(t),lp=x.lp;let hue=0,wave=0,gp=1;
+  if(lp==="beat"){const k=1+.12*Math.exp(-bp*6);st.sx*=k;st.sy*=k}else if(lp==="pulse"){const k=1+.05*Math.sin(lt*3.2);st.sx*=k;st.sy*=k}else if(lp==="float")st.dy+=Math.sin(lt*2)*H*.012;
+  else if(lp==="swing")st.r+=Math.sin(lt*2.4)*.07;else if(lp==="shake"){st.dx+=(Math.random()-.5)*px*.08;st.dy+=(Math.random()-.5)*px*.08}else if(lp==="wave")wave=1;else if(lp==="glowp")gp=.55+.45*Math.sin(lt*4);
+  else if(lp==="hue")hue=(lt*90)%360;else if(lp==="blink")st.a*=Math.sin(lt*6)>-.6?1:.25;
+  c.save();c.globalAlpha=clamp(st.a*(x.op==null?1:x.op)*st.flick,0,1);c.translate(x.x*W+st.dx,x.y*H+st.dy);c.rotate((x.rot||0)*Math.PI/180+st.r);c.scale(st.sx,st.sy);
+  if(st.blur>.5&&"filter" in c)c.filter="blur("+st.blur.toFixed(1)+"px)";if(hue&&"filter" in c)c.filter=(c.filter&&c.filter!=="none"?c.filter+" ":"")+"hue-rotate("+hue.toFixed(0)+"deg)";
+  const al=x.al||"center",ax=al==="right"?mw/2:al==="left"?-mw/2:0;
+  // רקע מאחורי הטקסט
+  if(x.box){const pad=px*.35,bw=mw+pad*2,bh=th+pad*.9,r=x.box===2?bh/2.2:px*.18;c.save();c.fillStyle=hexA(x.boxc,x.boxa==null?.55:x.boxa);c.beginPath();
+    if(c.roundRect)c.roundRect(-bw/2,-bh/2,bw,bh,Math.min(r,bh/2));else c.rect(-bw/2,-bh/2,bw,bh);c.fill();c.restore()}
+  if(st.wipe<1){c.beginPath();c.rect(mw/2+px-(mw+2*px)*st.wipe,-th,(mw+2*px)*st.wipe,th*2);c.clip()}
+  // מילוי
+  const g=TGRAD[x.grad||"none"];let fill=x.col||"#fff";
+  if(g==="rainbow"){const gr=c.createLinearGradient(-mw/2,0,mw/2,0);["#ff3b3b","#ff9a1f","#ffe14a","#4ee66b","#36c6f0","#7a5cff","#ff4dd2"].forEach((cc,i,a)=>gr.addColorStop(i/(a.length-1),cc));fill=gr}
+  else if(g){const gr=c.createLinearGradient(0,-th/2,0,th/2);g.forEach((cc,i)=>gr.addColorStop(i/(g.length-1),cc));fill=gr}
+  const glc=x.glc||(typeof fill==="string"?fill:(g&&g!=="rainbow"?g[1]:"#ffffff"));
+  const drawLine=(s,lx,ly,mode)=>{if(mode==="stroke")c.strokeText(s,lx,ly);else c.fillText(s,lx,ly)};
+  const pass=(mode)=>{lines.forEach((ln,li)=>{const ly=-th/2+lh*(li+.5),lw=ws[li];let s=ln;
+      const rtl=/[֐-׿]/.test(ln);c.direction=rtl?"rtl":"ltr";
+      const lineX=al==="right"?ax:al==="left"?ax+lw:lw/2;// נקודת ההתחלה בצד ימין של השורה (לעברית)
+      if(st.type<1){const gs=graphemes(ln),n=Math.round(gs.length*st.type);s=gs.slice(0,n).join("");c.textAlign=rtl?"right":"left";drawLine(s,rtl?lineX:lineX-lw,ly,mode);return}
+      if(st.let||wave){const gs=graphemes(ln),pure=rtl&&!/[A-Za-z0-9]/.test(ln);if(pure||!rtl){let cx=rtl?lineX:lineX-lw;c.textAlign=rtl?"right":"left";
+          gs.forEach((ch,k)=>{const w=c.measureText(ch).width;let oy=0,ok=1,sc=1;
+            if(st.let){const n=gs.length,q=clamp(st.let.p*(n+3)/1-k,0,1)*1;const pp=clamp((st.let.p*(n*.6+4))-k*.6,0,1);if(st.let.k==="drop"){oy=-(1-eBounce(pp))*px*2.2;ok=pp>0?1:0}else{sc=eBack(pp);ok=pp>0?1:0}}
+            if(wave)oy+=Math.sin(lt*5-k*.6)*px*.12;
+            if(ok){c.save();c.translate(rtl?cx-w/2:cx+w/2,ly+oy);c.scale(sc,sc);c.textAlign="center";drawLine(ch,0,0,mode);c.restore()}cx+=rtl?-w:w});return}}
+      c.textAlign=rtl?"right":"left";drawLine(s,rtl?lineX:lineX-lw,ly,mode)})};
+  c.lineJoin="round";c.miterLimit=2;
+  // צל
+  if(x.sh>0){c.save();c.shadowColor="rgba(0,0,0,"+(.35+.4*x.sh)+")";c.shadowBlur=px*.25*x.sh;c.shadowOffsetX=px*.05*x.sh;c.shadowOffsetY=px*.07*x.sh;c.fillStyle="rgba(0,0,0,.01)";if(x.stw>0){c.lineWidth=px*.14*x.stw;c.strokeStyle=x.stc;pass("stroke")}c.fillStyle=fill;pass("fill");c.restore()}
+  // זוהר
+  if(x.gl>0){c.save();c.shadowColor=glc;c.shadowBlur=px*.6*x.gl*gp;c.fillStyle=fill;pass("fill");c.shadowBlur=px*.25*x.gl*gp;pass("fill");c.restore()}
+  if(x.stw>0){c.lineWidth=px*.14*x.stw;c.strokeStyle=x.stc||"#000";pass("stroke")}
+  c.fillStyle=fill;pass("fill");
+  if(st.glitch>0){c.save();c.globalCompositeOperation="lighter";c.globalAlpha*=.6*st.glitch;c.translate(px*.06,0);c.fillStyle="#ff0040";pass("fill");c.translate(-px*.12,0);c.fillStyle="#00e5ff";pass("fill");c.restore()}
+  c.restore();txBox[x.id]={x:x.x,y:x.y,w:(mw+(x.box?px*.7:0))*Math.abs(st.sx||1)/W,h:(th+(x.box?px*.45:0))/H}}
+/* חלון הטקסטים */
+function textList(){const b=sheet("✏️ טקסט על הקליף","מוסיפים כותרות וכתוביות עם פונטים מיוחדים, צבעים והנפשות כניסה ויציאה. לוחצים על טקסט כדי לערוך אותו.");
+  btnRow(b,[["➕ טקסט חדש כאן",()=>{const x=newText();live();textEdit(x.id)},1],["➕ כותרת פתיחה",()=>{const x=newText(0);Object.assign(x,{t:"הכותרת שלי",d:Math.min(3.5,L.total),y:.42,sz:.1});applyPreset(x,"gold");live();textEdit(x.id)}],["➕ כיתוב סיום",()=>{const x=newText(Math.max(0,L.total-3.5));Object.assign(x,{t:"תודה שצפיתם",d:3.5,y:.5});applyPreset(x,"love");live();textEdit(x.id)}]]);
+  const ts=TXL().slice().sort((a,b)=>a.s-b.s);if(!ts.length){const n=el("div","row");n.style.cssText="color:var(--mut);font-size:14px;margin-top:8px";n.textContent="עדיין אין טקסטים בקליף.";b.appendChild(n);return}
+  for(const x of ts){const r=el("button","btn");r.style.cssText="width:100%;text-align:right;display:flex;gap:10px;align-items:center;margin:6px 0;justify-content:space-between";
+    const nm=el("span");nm.textContent=x.t.replace(/\n/g," ").slice(0,28)||"(ריק)";nm.style.cssText="font-family:"+(fontOk(x.f)?"kf_"+x.f:"inherit")+";font-size:18px";fontLoad(x.f).then(()=>nm.style.fontFamily="kf_"+x.f);
+    const tm=el("span");tm.textContent=fmt(x.s)+"–"+fmt(x.s+x.d);tm.style.cssText="font-size:12.5px;color:var(--mut);direction:ltr";r.append(nm,tm);r.onclick=()=>{pos=x.s+Math.min(x.d/2,1);redraw();textEdit(x.id)};b.appendChild(r)}}
+function applyPreset(x,k){const p=TPRESET.find(q=>q[0]===k);if(!p)return;Object.assign(x,{glc:"",col:"#ffffff",boxc:"#000000",boxa:.55},p[2]);fontLoad(x.f)}
+let textSel=null,txOv=null;
+function textEdit(id){const x=TXL().find(q=>q.id===id);if(!x)return textList();if(playing)pause();curOpen={id:"text:"+id,f:()=>textEdit(id)};
+  const b=sheet("✏️ עריכת טקסט","כותבים, בוחרים סגנון ופונט, וגוררים את הטקסט על המסך למקום הרצוי. כל שינוי נראה מיד.");textSel=id;const R=()=>{live()};
+  const ta=el("textarea");ta.rows=2;ta.dir="rtl";ta.value=x.t;ta.style.cssText="width:100%;box-sizing:border-box;border-radius:12px;padding:10px;font:inherit;font-size:17px;background:var(--card,#1d1830);color:inherit;border:1px solid #ffffff30;resize:vertical";ta.oninput=()=>{x.t=ta.value;R()};b.appendChild(ta);
+  const H=t=>{const h=el("div","row");h.style.cssText="margin:14px 0 4px;font-weight:700;font-size:15px";h.textContent=t;b.appendChild(h)};
+  H("✨ סגנונות מוכנים");chipGrid(b,TPRESET.map(p=>[p[0],p[1]]),"",k=>{applyPreset(x,k);R();textEdit(id)});
+  H("פונט");const fg=el("div","gridc");fg.style.gridTemplateColumns="1fr 1fr 1fr";for(const[f,n]of FONTS){const bt=el("button","chip"+(x.f===f?" on":""));bt.style.cssText="padding:8px 4px;line-height:1.1";const a=el("div");a.textContent="אבג";a.style.cssText="font-size:22px";const s=el("div");s.textContent=n;s.style.cssText="font-size:11px;opacity:.75;font-family:inherit";bt.append(a,s);
+    fontLoad(f).then(()=>a.style.fontFamily="kf_"+f);bt.onclick=()=>{x.f=f;fg.querySelectorAll(".chip").forEach(q=>q.classList.remove("on"));bt.classList.add("on");fontLoad(f).then(R);R()};fg.appendChild(bt)}b.appendChild(fg);
+  H("גודל ומיקום");slider(b,"גודל",.02,.3,.005,x.sz,v=>Math.round(v*1000)/10+"",v=>{x.sz=v;R()},.001);slider(b,"סיבוב",-45,45,1,x.rot||0,v=>Math.round(v)+"°",v=>{x.rot=v;R()},1);slider(b,"שקיפות",.1,1,.01,x.op==null?1:x.op,v=>Math.round(v*100)+"%",v=>{x.op=v;R()},.01);
+  btnRow(b,[["למעלה",()=>{x.y=.15;R()}],["באמצע",()=>{x.y=.5;R()}],["למטה",()=>{x.y=.85;R()}],["מרכז אופקי",()=>{x.x=.5;R()}]]);
+  chipGrid(b,[["right","יישור לימין"],["center","מרכז"],["left","יישור לשמאל"]],x.al||"center",k=>{x.al=k;R()});
+  H("🎨 צבע");const sw=(host,cur,on)=>{const r=el("div","row");r.style.flexWrap="wrap";for(const col of TCOL){const s=el("button","sw"+(cur===col?" on":""));s.style.background=col;s.onclick=()=>{r.querySelectorAll(".sw").forEach(q=>q.classList.remove("on"));s.classList.add("on");on(col)};r.appendChild(s)}
+    const pk=el("input");pk.type="color";pk.value=cur||"#ffffff";pk.style.cssText="width:34px;height:30px;border:0;background:none;padding:0";pk.oninput=()=>on(pk.value);r.appendChild(pk);host.appendChild(r)};
+  sw(b,x.col,col=>{x.col=col;x.grad="none";R()});chipGrid(b,TGRAD_N,x.grad||"none",k=>{x.grad=k;R()});
+  H("מסגרת, צל וזוהר");slider(b,"עובי מסגרת",0,1,.01,x.stw||0,v=>Math.round(v*100)+"",v=>{x.stw=v;R()},.01);sw(b,x.stc,col=>{x.stc=col;if(!x.stw)x.stw=.3;R()});
+  slider(b,"צל",0,1,.01,x.sh||0,v=>Math.round(v*100)+"",v=>{x.sh=v;R()},.01);slider(b,"זוהר",0,1,.01,x.gl||0,v=>Math.round(v*100)+"",v=>{x.gl=v;R()},.01);
+  H("רקע מאחורי הטקסט");chipGrid(b,[["0","בלי"],["1","מלבן"],["2","כמוסה עגולה"]],String(x.box||0),k=>{x.box=+k;R()});sw(b,x.boxc,col=>{x.boxc=col;if(!x.box)x.box=1;R()});slider(b,"שקיפות הרקע",0,1,.01,x.boxa==null?.55:x.boxa,v=>Math.round(v*100)+"%",v=>{x.boxa=v;R()},.01);
+  H("🎬 הנפשת כניסה");chipGrid(b,TANIM,x.ai,k=>{x.ai=k;R();pos=x.s;play()});
+  H("הנפשת יציאה");chipGrid(b,TANIM,x.ao,k=>{x.ao=k;R();pos=Math.max(x.s,x.s+x.d-1.2);play()});
+  slider(b,"משך ההנפשה",.1,2,.01,x.ad||.6,v=>v.toFixed(2)+" שנ'",v=>{x.ad=v;R()},.01);
+  H("✨ תנועה בזמן שהטקסט על המסך");chipGrid(b,TLOOP,x.lp||"none",k=>{x.lp=k;R();pos=x.s+.01;play()});
+  H("⏱️ מתי הטקסט מופיע");const s1=slider(b,"התחלה",0,Math.max(.1,L.total),.05,x.s,v=>v.toFixed(3)+" שנ'",v=>{x.s=v;R()},.001);const s2=slider(b,"משך",.3,Math.max(.5,L.total),.05,x.d,v=>v.toFixed(3)+" שנ'",v=>{x.d=v;R()},.001);
+  btnRow(b,[["מהסמן הנוכחי",()=>{x.s=clamp(now(),0,L.total-.3);s1.value=x.s;s1.oninput()}],["כל הקטע הנוכחי",()=>{const i=selIdx(now());x.s=L.s[i];x.d=cdur(P.clips[i]);s1.value=x.s;s1.oninput();s2.value=x.d;s2.oninput()}],["כל הקליף",()=>{x.s=0;x.d=L.total;s1.value=0;s1.oninput();s2.value=x.d;s2.oninput()}]]);
+  btnRow(b,[["▶ הצג",()=>{pos=x.s;play()},1],["⧉ שכפל",()=>{const y=JSON.parse(JSON.stringify(x));y.id=uid();y.s=Math.min(L.total-.3,x.s+x.d);TXL().push(y);R();textEdit(y.id)}],["🗑️ מחק",()=>{P.texts=TXL().filter(q=>q.id!==id);R();textList()}],["כל הטקסטים",()=>textList()]]);
+  txOverlay();if(!(now()>=x.s&&now()<=x.s+x.d)){pos=x.s+Math.min(x.ad||.6,x.d/2)+.02}redraw()}
+// גרירת הטקסט על המסך
+function txOverlay(){if(txOv)txOv.remove();txOv=el("div","txov");txOv.innerHTML='<div class="tbox"></div>';$("#stage").appendChild(txOv);let st=null;
+  const place=()=>{if(!txOv)return;if($("#sheet").hidden||!textSel){txEnd();return}const x=TXL().find(q=>q.id===textSel);if(!x){txEnd();return}const sr=$("#stage").getBoundingClientRect(),cr=cv.getBoundingClientRect();
+    Object.assign(txOv.style,{left:cr.left-sr.left+"px",top:cr.top-sr.top+"px",width:cr.width+"px",height:cr.height+"px"});const bx=txBox[x.id],tb=txOv.firstChild,vis=now()>=x.s&&now()<=x.s+x.d;
+    if(bx&&vis){tb.style.display="";Object.assign(tb.style,{left:(x.x-bx.w/2)*100+"%",top:(x.y-bx.h/2)*100+"%",width:bx.w*100+"%",height:bx.h*100+"%",transform:"rotate("+(x.rot||0)+"deg)"})}else tb.style.display="none";
+    txOverlay.raf=requestAnimationFrame(place)};
+  txOv.addEventListener("pointerdown",e=>{const x=TXL().find(q=>q.id===textSel);if(!x)return;e.preventDefault();st={x:e.clientX,y:e.clientY,ox:x.x,oy:x.y,W:txOv.clientWidth,H:txOv.clientHeight};try{txOv.setPointerCapture(e.pointerId)}catch(q){}});
+  txOv.addEventListener("pointermove",e=>{if(!st)return;const x=TXL().find(q=>q.id===textSel);if(!x)return;x.x=clamp(st.ox+(e.clientX-st.x)/st.W,0,1);x.y=clamp(st.oy+(e.clientY-st.y)/st.H,0,1);
+    if(Math.abs(x.x-.5)<.015)x.x=.5;if(Math.abs(x.y-.5)<.015)x.y=.5;if(playing)pause();redraw()});
+  const up=()=>{if(st){st=null;saveSoon()}};txOv.addEventListener("pointerup",up);txOv.addEventListener("pointercancel",up);place()}
+function txEnd(){cancelAnimationFrame(txOverlay.raf);if(txOv){txOv.remove();txOv=null}textSel=null}
 
 /* עריכה ידנית: בלי קסם – קטעים נקיים לפי הסדר, ואתה בוחר הכל בעצמך */
 function manualEdit(focusId){const vis=orderVis();if(!vis.length)return;let fresh=false;
