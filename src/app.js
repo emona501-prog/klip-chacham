@@ -164,7 +164,11 @@ function outAspect(){return ratioVal(P.ratio)||9/16}
 function autoRatio(){const C=["16:9","9:16","1:1","4:5","4:3","3:4"],v={};let any=0;
   for(const m of M.values()){if(m.kind==="audio"||!(m.w>0&&m.h>0))continue;const a=Math.log(m.w/m.h);let best=C[0],bd=9;for(const k of C){const d=Math.abs(a-Math.log(RATIOS[k]));if(d<bd){bd=d;best=k}}v[best]=(v[best]||0)+(m.kind==="video"?2:1);any=1}
   if(!any)return"9:16";return Object.entries(v).sort((a,b)=>b[1]-a[1])[0][0]}
-function effAspect(c){const m=media(c);let a=m.w/m.h;return c.rot%2?1/a:a}
+function effAspect(c,raw){const m=media(c);let a=m.w/m.h;a=c.rot%2?1/a:a;const k=raw?null:crq(c);return k?a*k[2]/k[3]:a}
+// גזירה: c.cr=[שמאל,למעלה,ימין,למטה] – כמה חלק נחתך מכל צד (כפי שרואים על המסך). מחזיר [x0,y0,w,h] במרחב הציור
+let cropEdit=null;
+function crq(c){if(cropEdit===c.id)return null;const r=c.cr;if(!r||!(r[0]||r[1]||r[2]||r[3]))return null;return[r[0],CR_YFLIP?r[1]:r[3],1-r[0]-r[2],1-r[1]-r[3]]}
+const CR_YFLIP=true;
 function autoFit(c){const r=effAspect(c)/outAspect();c.fit=(r>.78&&r<1.28)?"fill":"fit"}
 const byDate=(x,y)=>(x.date-y.date)||x.name.localeCompare(y.name,undefined,{numeric:true});
 function orderVis(){const o=P.order||[],ix=id=>{const i=o.indexOf(id);return i<0?1e9:i};return[...M.values()].filter(m=>m.kind!=="audio").sort(byDate).sort((a,b)=>ix(a.id)-ix(b.id))}
@@ -236,17 +240,17 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 v;uniform sampler2D uS,uBl;uniform float uOA,uZoom,uPx;uniform vec2 uFg,uPan;uniform mat2 uM;uniform int uBg;uniform vec3 uCol,uTint;
+varying vec2 v;uniform sampler2D uS,uBl;uniform float uOA,uZoom,uPx;uniform vec2 uFg,uPan;uniform mat2 uM;uniform int uBg;uniform vec3 uCol,uTint;uniform vec4 uCr;
 uniform float uBr,uCo,uSa,uWa,uVi,uFa,uTa;
 vec3 adj(vec3 c){c+=uBr;c=(c-.5)*(1.+uCo)+.5;float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.+uSa);c.r+=uWa*.1;c.b-=uWa*.1;c=mix(c,vec3(l)*uTint,uTa);c=mix(c,(c-.5)*.62+.56,uFa);return clamp(c,0.,1.);}
 void main(){vec2 p=(v-.5)*vec2(uOA,1.);vec2 q=(p-uPan)/uZoom;vec2 s=q/(2.*uFg);vec2 d=(abs(s)-.5)*2.*uFg*uZoom;float od=max(d.x,d.y);
-vec3 fg=adj(texture2D(uS,uM*s+.5).rgb);vec3 bg=uCol;
+vec2 sc=uCr.xy+(s+.5)*uCr.zw-.5;vec3 fg=adj(texture2D(uS,uM*sc+.5).rgb);vec3 bg=uCol;
 if(uBg==1){vec2 b=(v-.5)/1.1+.5;bg=texture2D(uBl,vec2(b.x,1.-b.y)).rgb*.7;}
-else if(uBg==3){vec2 m=1.-abs(mod(s+.5,2.)-1.);bg=adj(texture2D(uS,uM*(m-.5)+.5).rgb)*.62;}
+else if(uBg==3){vec2 m=1.-abs(mod(s+.5,2.)-1.);bg=adj(texture2D(uS,uM*(uCr.xy+m*uCr.zw-.5)+.5).rgb)*.62;}
 if(uBg!=0)bg*=1.-exp(-max(od,0.)*42.)*.5;
 float a=1.-smoothstep(-uPx,uPx,od);vec3 c=mix(bg,fg,a);
 float r=length(v-.5)*1.41;c*=1.-uVi*r*r*.85;gl_FragColor=vec4(c,1.);}`;
-const FS_COVER="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;uniform sampler2D uS;uniform mat2 uM;uniform vec2 uSc;void main(){gl_FragColor=texture2D(uS,uM*((v-.5)*uSc)+.5);}";
+const FS_COVER="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;uniform sampler2D uS;uniform mat2 uM;uniform vec2 uSc;uniform vec4 uCr;void main(){gl_FragColor=texture2D(uS,uM*(uCr.xy+((v-.5)*uSc+.5)*uCr.zw-.5)+.5);}";
 const FS_BLUR="#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 v;uniform sampler2D uS;uniform vec2 uD;void main(){vec2 u=vec2(v.x,1.-v.y);vec4 c=texture2D(uS,u)*.227;c+=(texture2D(uS,u+uD*1.385)+texture2D(uS,u-uD*1.385))*.3162;c+=(texture2D(uS,u+uD*3.231)+texture2D(uS,u-uD*3.231))*.0703;gl_FragColor=c;}";
 const FS_TR=`#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
@@ -576,16 +580,16 @@ function renderClip(c,tau,target,slot){const m=media(c);let tex=null;
   else{const d=exporting&&VD.get(c.id),fast=!!(d&&d.live&&d.cur),e=fast?d.cv:vel(c);if(fast||e.readyState>=2){tex=vtex[slot];gl.bindTexture(gl.TEXTURE_2D,tex);try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,e)}catch(x){tex=null}}}
   gl.bindFramebuffer(gl.FRAMEBUFFER,target.fb);
   if(!tex){gl.viewport(0,0,target.w,target.h);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);return false}
-  const oa=target.w/target.h,sa=effAspect(c),Mx=rotM(c);let hw,hh;const fill=c.fit==="fill";
+  const ce=cropEdit===c.id&&!exporting,oa=target.w/target.h,sa=effAspect(c),Mx=rotM(c);let hw,hh;const fill=ce?false:c.fit==="fill";
   if((sa>oa)!==fill){hw=oa/2;hh=hw/sa}else{hh=.5;hw=hh*sa}
-  hw*=c.scale;hh*=c.scale;const ox=(c.ox||0)*hw,oy=(c.oy||0)*hh;const covers=hw-Math.abs(ox)>=oa/2-.002&&hh-Math.abs(oy)>=.498;
-  const[z,px,py]=motionAt(c,clamp(tau/cdur(c),0,1),covers,oa);
-  let bg=covers?0:(c.bg==="blur"?1:c.bg==="mirror"?3:2);
-  if(bg===1){let u=PR.cover.u;pass(PR.cover,S1);bindTex(0,tex,u.uS);gl.uniformMatrix2fv(u.uM,false,Mx);gl.uniform2f(u.uSc,sa>oa?oa/sa:1,sa>oa?1:sa/oa);quadDraw();
+  if(ce){hw*=.92;hh*=.92;CROP_RECT={w:2*hw/oa,h:2*hh}}else{hw*=c.scale;hh*=c.scale}const ox=ce?0:(c.ox||0)*hw,oy=ce?0:(c.oy||0)*hh;const covers=hw-Math.abs(ox)>=oa/2-.002&&hh-Math.abs(oy)>=.498;
+  const[z,px,py]=ce?[1,0,0]:motionAt(c,clamp(tau/cdur(c),0,1),covers,oa);
+  let bg=ce?2:covers?0:(c.bg==="blur"?1:c.bg==="mirror"?3:2);const cq=crq(c)||[0,0,1,1];
+  if(bg===1){let u=PR.cover.u;pass(PR.cover,S1);bindTex(0,tex,u.uS);gl.uniformMatrix2fv(u.uM,false,Mx);gl.uniform2f(u.uSc,sa>oa?oa/sa:1,sa>oa?1:sa/oa);gl.uniform4fv(u.uCr,cq);quadDraw();
     u=PR.blur.u;for(let i=0;i<2;i++){pass(PR.blur,S2);bindTex(0,S1.tex,u.uS);gl.uniform2f(u.uD,(1+i)/96,0);quadDraw();pass(PR.blur,S1);bindTex(0,S2.tex,u.uS);gl.uniform2f(u.uD,0,(1+i)/96);quadDraw()}}
   const fxk=FXK[c.fx]||0,dst=fxk?TC:target;const u=PR.clip.u;pass(PR.clip,dst);bindTex(0,tex,u.uS);bindTex(1,S1.tex,u.uBl);
   gl.uniform1f(u.uOA,oa);gl.uniform1f(u.uZoom,z);gl.uniform1f(u.uPx,1/dst.h);gl.uniform2f(u.uFg,hw,hh);gl.uniform2f(u.uPan,px+ox,py+oy);gl.uniformMatrix2fv(u.uM,false,Mx);gl.uniform1i(u.uBg,bg);
-  gl.uniform3fv(u.uCol,hex3(c.col));
+  gl.uniform3fv(u.uCol,ce?[.06,.05,.1]:hex3(c.col));gl.uniform4fv(u.uCr,cq);
   const f=FILT[c.filt]?FILT[c.filt][1]:{},a=c.adj||{},g=k=>(f[k]||0)+(a[k]||0);
   gl.uniform1f(u.uBr,g("br")*.5);gl.uniform1f(u.uCo,g("co"));gl.uniform1f(u.uSa,Math.max(-1,g("sa")));gl.uniform1f(u.uWa,g("wa"));gl.uniform1f(u.uVi,clamp(g("vi"),0,1));gl.uniform1f(u.uFa,clamp(g("fa"),0,1));
   gl.uniform1f(u.uTa,f.ta||0);gl.uniform3fv(u.uTint,f.tint||[1,1,1]);quadDraw();
@@ -752,7 +756,7 @@ function renderTL(){const h=$("#tl");h.innerHTML="";P.clips.forEach((c,i)=>{cons
   const s=h.querySelector(".sel");if(s)s.scrollIntoView({block:"nearest",inline:"nearest"})}
 function renderMusicBar(){const n=P.tracks.length;$("#musicTx").textContent=n?(n===1?(M.get(P.tracks[0].m)||{}).name:n+" שירים")+" · "+fmt(musicLen()):"בלי מוזיקה · הקש כדי להוסיף שיר"}
 const TOOLS=[["add","➕","הוסף",1],["auto","🎲","סידור חכם",1],["ratio","📐","צורת מסך",1],["music","🎵","מוזיקה",1],["mix","🔉","קול",1],["viz","📊","גלי קול",1],0,
-  ["dur","⏱️","אורך"],["split","✂️","פיצול"],["trans","🔀","מעבר"],["bg","🖼️","גודל וחיתוך"],["adj","🎚️","התאמה"],["filt","🔮","פילטר"],["fx","🪄","אפקט"],["mot","🎥","תנועה"],["speed","⏩","מהירות"],["loop","🔄","לופ"],["rot","⟳","סיבוב"],["flip","⇋","היפוך"],["dup","⧉","שכפול"],["mvL","◀","הזז"],["mvR","▶","הזז"],["del","🗑️","מחיקה"]];
+  ["dur","⏱️","אורך"],["split","✂️","פיצול"],["trans","🔀","מעבר"],["crop","⛶","גזירה"],["bg","🖼️","גודל וחיתוך"],["adj","🎚️","התאמה"],["filt","🔮","פילטר"],["fx","🪄","אפקט"],["mot","🎥","תנועה"],["speed","⏩","מהירות"],["loop","🔄","לופ"],["rot","⟳","סיבוב"],["flip","⇋","היפוך"],["dup","⧉","שכפול"],["mvL","◀","הזז"],["mvR","▶","הזז"],["del","🗑️","מחיקה"]];
 function renderTools(){const h=$("#tools");h.innerHTML="";const c=P.clips[sel];for(const t of TOOLS){if(!t){h.appendChild(el("div","sepv"));continue}
     const b=el("button","tool"+(t[3]?" g":""),"<i>"+t[1]+"</i>"+t[2]);let off=!t[3]&&!c;
     if(c){const v=isVid(c);if(t[0]==="speed"||t[0]==="vol"||t[0]==="loop")off=!v;if(t[0]==="mvL")off=sel<=0;if(t[0]==="mvR")off=sel>=P.clips.length-1;if(t[0]==="trans")off=sel>=P.clips.length-1}
@@ -766,7 +770,7 @@ function sheet(title,help){const was=!$("#sheet").hidden;
   sheetNow=curOpen;trailBack=false;navGuard();$("#shBack").hidden=false;shSnap=snap();$("#shT").textContent=title;$("#shHelp").textContent=help||"";$("#shHelp").hidden=true;$("#shQ").hidden=!help;const b=$("#shB");b.innerHTML="";$("#sheet").hidden=false;$("#edit").classList.add("sh");requestAnimationFrame(shFit);return b}
 function shFit(){const o=!$("#sheet").hidden;$("#edit").style.paddingBottom=o?$("#sheet").offsetHeight+"px":"";fitCanvas()}
 try{new ResizeObserver(shFit).observe($("#sheet"))}catch(e){}
-function closeSheet(keepTrail){if(!keepTrail){sheetTrail=[];sheetNow=null}libStop();vizEdit=false;cv.style.touchAction="";if($("#sheet").hidden)return;$("#sheet").hidden=true;$("#edit").classList.remove("sh");shFit();if(shSnap&&shSnap!==snap()){undo.push(shSnap);if(undo.length>40)undo.shift();redo=[];updUndo();renderTL()}shSnap=null}
+function closeSheet(keepTrail){if(!keepTrail){sheetTrail=[];sheetNow=null}libStop();vizEdit=false;cv.style.touchAction="";if(cropEdit)cropEnd();if($("#sheet").hidden)return;$("#sheet").hidden=true;$("#edit").classList.remove("sh");shFit();if(shSnap&&shSnap!==snap()){undo.push(shSnap);if(undo.length>40)undo.shift();redo=[];updUndo();renderTL()}shSnap=null}
 $("#shClose").onclick=()=>closeSheet();
 function sheetBack(){if(sheetTrail.length){const p=sheetTrail.pop();trailBack=true;curOpen=p;p.f();return}closeSheet()}
 $("#shBack").onclick=sheetBack;$("#shQ").onclick=()=>{$("#shHelp").hidden=!$("#shHelp").hidden};
@@ -852,6 +856,7 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
     chipGrid(b,[["r","🔄 רגיל – שוב מההתחלה"],["p","בומרנג – הלוך וחזור"]],c.pp?"p":"r",x=>{c.pp=x==="p";go()});
     const nt=el("div","row");nt.style.cssText="font-size:12.5px;color:var(--mut)";nt.textContent="בבומרנג, בחלק שהולך אחורה אין קול.";b.appendChild(nt);upd();
     const rh=el("div","row");rh.style.cssText="font-size:12.5px;color:var(--mut)";rh.textContent="שים לב: מהירות משתנה (למטה) מחלקת את הסרטון לחלקים ומבטלת את הלופ.";b.appendChild(rh);speedBox(b,c);return}
+  if(k==="crop")return cropStart(c);
   if(k==="vol"||k==="mix")return mixSheet(k==="vol"&&c?c.m:null);
   if(k==="ratio"){const b=sheet("📐 צורת המסך","יוטיוב הוא מסך מלא לרוחב. שורטס וסטטוס הם לאורך. אפשר גם לכתוב מידה חופשית משלך.");
     const setR=x=>{P.ratio=x;P.clips.forEach(q=>{if(q.fa)autoFit(q)});fitCanvas();live();renderTL()};const fh=el("div");
@@ -1280,6 +1285,43 @@ function speedBox(b,c,after){const h=el("div","row");h.style.cssText="margin:14p
   chipGrid(b,RAMPS.map(r=>[r[0],r[1]]),"",k=>{const r=RAMPS.find(x=>x[0]===k);closeSheet();applyRamp(sel,r[2]);play()});b.lastChild.style.gridTemplateColumns="1fr 1fr";
   btnRow(b,[["✂️ חתוך כאן",()=>{const i=sel,t=now(),tau=t-L.s[i];if(!(tau>.3&&cdur(c)-tau>.3)){toast("הזז את הסמן לאמצע הסרטון, למקום שבו רוצים שהמהירות תשתנה",4000);return}
     if(lpN(c)>1){c.loop=1;c.pp=false}openTool("split");const d=P.clips[i+1];if(d)d.tr={t:"none",d:d.tr.d};P.clips[i].tr={t:"none",d:P.clips[i].tr.d};changed(true);toast("✂️ נחתך. עכשיו בחר חלק למטה ושנה לו מהירות",3500);after&&after()}]])}
+
+
+/* ---------- גזירה במספריים: גוררים את הצדדים על המסך ---------- */
+let CROP_RECT=null,cropOv=null,cropLock=0,cropRaf=0;
+function cropStart(c){if(playing)pause();const i=P.clips.indexOf(c);layout();if(!(pos>=L.s[i]&&pos<L.s[i]+cdur(c)))pos=L.s[i]+(i>0?L.T[i-1]:0)+.05;
+  if(!c.cr)c.cr=[0,0,0,0];const before=JSON.stringify(c.cr);
+  const b=sheet("⛶ גזירה – מספריים","גוררים את הקווים מהצדדים, מלמעלה או מלמטה, ומה שבחוץ (הכהה) נגזר. אפשר גם לגרור את המלבן כולו כדי להזיז אותו. בסיום לוחצים \"✓ סיום\".");
+  chipGrid(b,[["0","✂️ גזירה חופשית"],["1","📐 בדיוק בצורת המסך"]],String(cropLock),k=>{cropLock=+k;if(cropLock)cropFitLock(c);cropPlace()});
+  const info=el("div","row");info.style.cssText="font-size:13px;color:var(--mut)";b.appendChild(info);cropStart.info=()=>{const r=c.cr;info.textContent="נגזר: ימין "+Math.round(r[2]*100)+"% · שמאל "+Math.round(r[0]*100)+"% · למעלה "+Math.round(r[1]*100)+"% · למטה "+Math.round(r[3]*100)+"%"};cropStart.info();
+  btnRow(b,[["↺ בלי גזירה",()=>{c.cr=[0,0,0,0];cropPlace();cropStart.info()}],["החל את הגזירה על כל הקטעים",()=>{P.clips.forEach(x=>{if(x!==c&&effAspect(x,1).toFixed(2)===effAspect(c,1).toFixed(2))x.cr=c.cr.slice()});toast("הוחל על כל הקטעים באותה צורה")}],["✓ סיום",()=>closeSheet()]]);
+  const fr=el("div","row");fr.style.cssText="font-size:12.5px;color:var(--mut);margin-top:6px";fr.textContent="אחרי הגזירה, בכלי \"🖼️ גודל וחיתוך\" בוחרים אם החלק שנשאר ימלא את כל המסך או יופיע עם רקע.";b.appendChild(fr);
+  cropEdit=c.id;cropOv&&cropOv.remove();cropOv=el("div","cropov");cropOv.innerHTML='<b class="sh"></b><b class="sh"></b><b class="sh"></b><b class="sh"></b><div class="cbox"><i class="h l"></i><i class="h r"></i><i class="h t"></i><i class="h b"></i><i class="h tl"></i><i class="h tr"></i><i class="h bl"></i><i class="h br"></i></div>';
+  $("#stage").appendChild(cropOv);cropDrag(c);cropStart.before=before;cropStart.c=c;
+  const loop=()=>{if(!cropEdit)return;cropPlace();cropRaf=requestAnimationFrame(loop)};redraw();loop()}
+function cropFitLock(c){const R=CROP_RECT;if(!R)return;const oa=cv.width/cv.height,ia=R.w*oa/R.h;// יחס התמונה המלאה (רוחב/גובה)
+  let w=1,h=1;if(ia>oa)w=oa/ia;else h=ia/oa;const r=c.cr,cx=(r[0]+1-r[2])/2,cy=(r[1]+1-r[3])/2;let x0=clamp(cx-w/2,0,1-w),y0=clamp(cy-h/2,0,1-h);c.cr=[x0,y0,1-x0-w,1-y0-h];cropStart.info&&cropStart.info()}
+function cropPlace(){if(!cropOv||!CROP_RECT)return;const sr=$("#stage").getBoundingClientRect(),cr=cv.getBoundingClientRect();const R=CROP_RECT;
+  const W=cr.width*R.w,H=cr.height*R.h,L0=cr.left-sr.left+(cr.width-W)/2,T0=cr.top-sr.top+(cr.height-H)/2;
+  Object.assign(cropOv.style,{left:L0+"px",top:T0+"px",width:W+"px",height:H+"px"});const r=cropStart.c.cr;
+  const bx2=cropOv.querySelector(".cbox");Object.assign(bx2.style,{left:r[0]*100+"%",top:r[1]*100+"%",right:r[2]*100+"%",bottom:r[3]*100+"%"});
+  const sh=cropOv.querySelectorAll(".sh"),P_=x=>x*100+"%";
+  Object.assign(sh[0].style,{left:0,right:0,top:0,height:P_(r[1])});Object.assign(sh[1].style,{left:0,right:0,bottom:0,height:P_(r[3])});
+  Object.assign(sh[2].style,{left:0,width:P_(r[0]),top:P_(r[1]),bottom:P_(r[3])});Object.assign(sh[3].style,{right:0,width:P_(r[2]),top:P_(r[1]),bottom:P_(r[3])})}
+function cropDrag(c){let st=null;
+  cropOv.addEventListener("pointerdown",e=>{const h=e.target.closest(".h"),bx=e.target.closest(".cbox");if(!h&&!bx)return;e.preventDefault();const k=h?h.className.replace("h ",""):"move";st={k,x:e.clientX,y:e.clientY,r:c.cr.slice(),W:cropOv.clientWidth,H:cropOv.clientHeight};try{cropOv.setPointerCapture(e.pointerId)}catch(x){}});
+  cropOv.addEventListener("pointermove",e=>{if(!st)return;const dx=(e.clientX-st.x)/st.W,dy=(e.clientY-st.y)/st.H,r=st.r.slice(),k=st.k,MIN=.08;
+    if(k==="move"){const w=1-r[0]-r[2],h=1-r[1]-r[3];const x0=clamp(r[0]+dx,0,1-w),y0=clamp(r[1]+dy,0,1-h);c.cr=[x0,y0,1-x0-w,1-y0-h]}
+    else{if(k.includes("l"))r[0]=clamp(st.r[0]+dx,0,1-r[2]-MIN);if(k.includes("r"))r[2]=clamp(st.r[2]-dx,0,1-r[0]-MIN);
+      if(k.includes("t"))r[1]=clamp(st.r[1]+dy,0,1-r[3]-MIN);if(k.includes("b"))r[3]=clamp(st.r[3]-dy,0,1-r[1]-MIN);
+      if(cropLock&&CROP_RECT){const oa=cv.width/cv.height,ia=CROP_RECT.w*oa/CROP_RECT.h,ratio=oa/ia;// w/h בשברים
+        let w=1-r[0]-r[2],h=1-r[1]-r[3];if(k==="t"||k==="b")w=h*ratio;else h=w/ratio;if(w>1){w=1;h=w/ratio}if(h>1){h=1;w=h*ratio}
+        const cx=k.includes("l")?1-r[2]-w/2:k.includes("r")?r[0]+w/2:(st.r[0]+1-st.r[2])/2,cy=k.includes("t")?1-r[3]-h/2:k.includes("b")?r[1]+h/2:(st.r[1]+1-st.r[3])/2;
+        const x0=clamp(cx-w/2,0,1-w),y0=clamp(cy-h/2,0,1-h);c.cr=[x0,y0,1-x0-w,1-y0-h]}else c.cr=r}
+    cropPlace();cropStart.info&&cropStart.info()});
+  const up=()=>{st=null};cropOv.addEventListener("pointerup",up);cropOv.addEventListener("pointercancel",up)}
+function cropEnd(){const c=cropStart.c;cropEdit=null;cancelAnimationFrame(cropRaf);if(cropOv){cropOv.remove();cropOv=null}
+  if(c&&c.cr&&JSON.stringify(c.cr)!==cropStart.before){c.fa=false;if(c.cr.some(x=>x>.001))toast("⛶ הגזירה נשמרה",2000)}cropStart.info=null;live();redraw()}
 
 /* עריכה ידנית: בלי קסם – קטעים נקיים לפי הסדר, ואתה בוחר הכל בעצמך */
 function manualEdit(focusId){const vis=orderVis();if(!vis.length)return;let fresh=false;
