@@ -176,7 +176,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 עדכן עכשיו</button>
-  <div class="ver">גרסה 0.22.1 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.23.0 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -2948,7 +2948,7 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
   if(k==="speed"){const b=sheet("⏩ מהירות וכיוון הסרטון","פחות מ-1 זה הילוך איטי, יותר מ-1 זה מהיר. \"הפוך\" מנגן את הסרטון מהסוף להתחלה. סרטון הפוך מתנגן בלי קול, ובתצוגה המקדימה הוא עלול לקפץ מעט; בקובץ המיוצא הוא חלק.");
     const sl=slider(b,"מהירות",.1,8,.05,c.speed,x=>"x"+x.toFixed(2),x=>{c.speed=x;live();renderTL()});
     btnRow(b,[.25,.5,1,2,4].map(x=>["x"+x,()=>{c.speed=x;sl.value=x;sl.oninput()}]));
-    chipGrid(b,[["f","▶️ רגיל"],["r","⏪ הפוך (מהסוף להתחלה)"]],c.rev?"r":"f",x=>{c.rev=x==="r";live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});return}
+    chipGrid(b,[["f","▶️ רגיל"],["r","⏪ הפוך (מהסוף להתחלה)"]],c.rev?"r":"f",x=>{c.rev=x==="r";live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});speedBox(b,c);return}
   if(k==="loop"){const m=media(c);const b=sheet("🔄 לופ – חזרה על קטע","בוחרים קטע מתוך הסרטון (התחלה ואורך), ואז כמה פעמים הוא יחזור. \"בומרנג\" מנגן קדימה ואחורה לסירוגין, בלי קפיצה.");
     const info=el("div","row");info.style.cssText="font-size:14px;margin:4px 0 8px;font-weight:600";b.appendChild(info);
     const upd=()=>{info.textContent="קטע של "+segD(c).toFixed(1)+" שניות × "+lpN(c)+" = "+fmt(cdur(c))+" בקליף"};
@@ -2956,10 +2956,13 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
     const sa=slider(b,"התחלת הקטע",0,Math.max(0,m.dur-.3),.05,c.a,x=>fmt(x),x=>{const len=c.b-c.a;c.a=x;c.b=Math.min(m.dur,x+len);if(c.b-c.a<.3)c.b=Math.min(m.dur,c.a+.3);sl.value=c.b-c.a;sl.oninput()});
     const sl=slider(b,"אורך הקטע",.3,Math.max(.3,m.dur),.05,c.b-c.a,x=>x.toFixed(1)+" שנ׳",x=>{c.b=Math.min(m.dur,c.a+x);upd()});
     sa.onchange=go;sl.onchange=go;
+    const sp=slider(b,"מהירות",.1,8,.05,c.speed,x=>"x"+x.toFixed(2),x=>{c.speed=x;upd()});sp.onchange=go;
+    btnRow(b,[.25,.5,1,2,4].map(x=>["x"+x,()=>{c.speed=x;sp.value=x;sp.oninput();go()}]));
     const n=slider(b,"כמה פעמים",1,50,1,lpN(c),x=>"×"+Math.round(x),x=>{c.loop=Math.round(x);upd()});n.onchange=go;
     btnRow(b,[1,2,3,5,10,20,50].map(x=>["×"+x,()=>{c.loop=x;n.value=x;n.oninput();go()}]));
     chipGrid(b,[["r","🔄 רגיל – שוב מההתחלה"],["p","בומרנג – הלוך וחזור"]],c.pp?"p":"r",x=>{c.pp=x==="p";go()});
-    const nt=el("div","row");nt.style.cssText="font-size:12.5px;color:var(--mut)";nt.textContent="בבומרנג, בחלק שהולך אחורה אין קול.";b.appendChild(nt);upd();return}
+    const nt=el("div","row");nt.style.cssText="font-size:12.5px;color:var(--mut)";nt.textContent="בבומרנג, בחלק שהולך אחורה אין קול.";b.appendChild(nt);upd();
+    const rh=el("div","row");rh.style.cssText="font-size:12.5px;color:var(--mut)";rh.textContent="שים לב: מהירות משתנה (למטה) מחלקת את הסרטון לחלקים ומבטלת את הלופ.";b.appendChild(rh);speedBox(b,c);return}
   if(k==="vol"||k==="mix")return mixSheet(k==="vol"&&c?c.m:null);
   if(k==="ratio"){const b=sheet("📐 צורת המסך","יוטיוב הוא מסך מלא לרוחב. שורטס וסטטוס הם לאורך. אפשר גם לכתוב מידה חופשית משלך.");
     const setR=x=>{P.ratio=x;P.clips.forEach(q=>{if(q.fa)autoFit(q)});fitCanvas();live();renderTL()};const fh=el("div");
@@ -3375,6 +3378,20 @@ addEventListener("dragleave",()=>$("#drop").classList.remove("over"));
 addEventListener("drop",e=>{e.preventDefault();$("#drop").classList.remove("over");if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files,!$("#edit").hidden)});
 $("#go").onclick=smartSheet;
 $("#resume").onclick=()=>show("edit");
+/* מהירות משתנה באותו סרטון: מחלקים את הסרטון לחלקים צמודים (בלי מעבר), לכל חלק מהירות משלו */
+const RAMPS=[["n-s-n","רגיל ← איטי ← רגיל",[1,.35,1]],["f-s-f","מהיר ← איטי ← מהיר",[2.5,.4,2.5]],["s-n","איטי ← רגיל",[.4,1]],["n-f","רגיל ← מהיר",[1,2.5]],["f-n-s","מהיר ← רגיל ← איטי",[2.5,1,.35]],["n-s-f","רגיל ← איטי ← מהיר",[1,.35,2.5]]];
+function applyRamp(i,sp){const c=P.clips[i];if(!c||!isVid(c))return;pushUndo();if(lpN(c)>1){c.loop=1;c.pp=false}
+  const w=sp.map(x=>x<1?.6:1),W=w.reduce((a,b)=>a+b,0),len=c.b-c.a;let cum=0;const parts=sp.map((x,k)=>{const d=JSON.parse(JSON.stringify(c));if(k)d.id=uid();
+    const s0=cum/W*len,s1=(cum+w[k])/W*len;cum+=w[k];if(c.rev){d.a=c.b-s1;d.b=c.b-s0}else{d.a=c.a+s0;d.b=c.a+s1}d.speed=x;d.ramp=1;
+    if(k<sp.length-1)d.tr={t:"none",d:c.tr.d};if(k&&!/^(fadeOut|whiteOut|irisOut)$/.test(d.fx))d.fx="none";if(k<sp.length-1&&/^(fadeOut|whiteOut|irisOut)$/.test(d.fx))d.fx="none";return d});
+  P.clips.splice(i,1,...parts);sel=i;changed(true);pos=L.s[i]+(i>0?L.T[i-1]:0)+.01;
+  toast("⏩ הסרטון חולק ל־"+parts.length+" חלקים צמודים. אפשר לבחור כל חלק למטה ולשנות לו מהירות",4500)}
+function speedBox(b,c,after){const h=el("div","row");h.style.cssText="margin:14px 0 4px;font-weight:700;font-size:15px";h.textContent="⏩ מהירות משתנה באותו סרטון";b.appendChild(h);
+  const n=el("div","row");n.style.cssText="font-size:12.5px;color:var(--mut);margin-bottom:6px";n.textContent="בוחרים תבנית, והסרטון מתחלק לחלקים צמודים בלי מעבר ביניהם, כל חלק במהירות שלו. אפשר גם לחתוך בעצמך: מעמידים את הסמן במקום הרצוי ולוחצים \"חתוך כאן\", ואז בוחרים כל חלק ונותנים לו מהירות.";b.appendChild(n);
+  chipGrid(b,RAMPS.map(r=>[r[0],r[1]]),"",k=>{const r=RAMPS.find(x=>x[0]===k);closeSheet();applyRamp(sel,r[2]);play()});b.lastChild.style.gridTemplateColumns="1fr 1fr";
+  btnRow(b,[["✂️ חתוך כאן",()=>{const i=sel,t=now(),tau=t-L.s[i];if(!(tau>.3&&cdur(c)-tau>.3)){toast("הזז את הסמן לאמצע הסרטון, למקום שבו רוצים שהמהירות תשתנה",4000);return}
+    if(lpN(c)>1){c.loop=1;c.pp=false}openTool("split");const d=P.clips[i+1];if(d)d.tr={t:"none",d:d.tr.d};P.clips[i].tr={t:"none",d:P.clips[i].tr.d};changed(true);toast("✂️ נחתך. עכשיו בחר חלק למטה ושנה לו מהירות",3500);after&&after()}]])}
+
 /* עריכה ידנית: בלי קסם – קטעים נקיים לפי הסדר, ואתה בוחר הכל בעצמך */
 function manualEdit(focusId){const vis=orderVis();if(!vis.length)return;let fresh=false;
   if(!P.clips.length){fresh=true;const st=Object.assign({},STYLES.calm,{img:3.5,T:.6});undo=[];redo=[];
