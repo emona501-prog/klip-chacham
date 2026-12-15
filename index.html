@@ -190,7 +190,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 עדכן עכשיו</button>
-  <div class="ver">גרסה 0.25.0 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.25.1 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -2953,6 +2953,7 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
     TR.forEach(t=>t.lbl='<img class="trth" src="icons/tr/'+t[0]+'.jpg" alt="">'+t[1]);chipGroups(b,TR,4,c.tr.t,x=>{c.tr.t=x;live();renderTL();previewTrans(sel)});
     return}
   if(k==="bg"){const b=sheet("🖼️ רקע, גודל וחיתוך","כשהתמונה לא ממלאת את המסך (למשל תמונה לרוחב בקליפ לאורך), בוחרים מה יהיה מסביב: רקע מטושטש מאותה תמונה, שיקוף שממשיך אותה, צבע, או למלא את כל המסך.");
+    {const cb=el("button","btn pri","⛶ גזירה במספריים – גוררים מהפינות ומהצדדים");cb.style.cssText="width:100%;margin:0 0 10px";cb.onclick=()=>openTool("crop");b.appendChild(cb)}
     const cur=c.fit==="fill"?"fill":c.bg;chipGrid(b,[["blur","💧 רקע מטושטש"],["mirror","🪞 שיקוף"],["color","🎨 צבע"],["fill","⛶ מילוי מסך"]],cur,x=>{c.fa=false;if(x==="fill")c.fit="fill";else{c.fit="fit";c.bg=x}live()});
     const hc=el("div","row");hc.style.cssText="margin:12px 0 2px;font-weight:700;font-size:15px";hc.textContent="✂️ חיתוך המסגרת (זום ומיקום)";b.appendChild(hc);
     const nc=el("div","row");nc.style.cssText="font-size:12.5px;color:var(--mut)";nc.textContent="מגדילים את \"גודל\" כדי לחתוך את השוליים, ואז מזיזים ימינה/שמאלה ולמעלה/למטה כדי לבחור איזה חלק מהתמונה נשאר על המסך.";b.appendChild(nc);
