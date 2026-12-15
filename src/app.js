@@ -698,7 +698,7 @@ function renderStart(){const all=[...M.values()],im=all.filter(m=>m.kind==="imag
   $("#lenSec").hidden=!vi;chipRow($("#lenC"),[["short","✂️ מקוצר חכם"],["full","🎬 מלא, באורך המקורי"]],P.opts.full?"full":"short",k=>{P.opts.full=k==="full";saveSoon();renderStart()});
   $("#dragTip").hidden=(im+vi)<2;
   chipRow($("#vmodeC"),[["auto","🎵 אוטומטי + רגעי דיבור"],["on","🔊 עם קול"],["off","🔇 בלי קול"]],P.opts.vmode||"auto",k=>{P.opts.vmode=k;P.vm={};P.clips.forEach(c=>{if(isVid(c))c.vol=defVol(media(c))});saveSoon();renderStart()});
-  $("#go").disabled=!(im+vi);$("#eyeB").hidden=!(im+vi)||$("#start").hidden;$("#resume").hidden=!P.clips.length;renderProjects()}
+  $("#go").disabled=!(im+vi);$("#manB").disabled=!(im+vi);$("#manTip").hidden=!(im+vi);$("#eyeB").hidden=!(im+vi)||$("#start").hidden;$("#resume").hidden=!P.clips.length;renderProjects()}
 let startRatio="auto";
 async function removeMedia(id){const m=M.get(id);if(!m)return;M.delete(id);URL.revokeObjectURL(m.url);idb("files","readwrite",s=>s.delete(id));
   P.clips=P.clips.filter(c=>c.m!==id);P.tracks=P.tracks.filter(t=>t.m!==id);saveSoon();renderStart()}
@@ -1052,7 +1052,7 @@ async function doExport(q){layout();const total=L.total,oa=outAspect(),fps=30;le
   g.addEventListener("pointermove",e=>{if(!st)return;if(!dg){if(Math.hypot(e.clientX-st.x,e.clientY-st.y)>9){clearTimeout(tm);st=null}return}
     e.preventDefault();dg.gh.style.left=(e.clientX-dg.dx)+"px";dg.gh.style.top=(e.clientY-dg.dy)+"px";
     const o=document.elementFromPoint(e.clientX,e.clientY),t=o&&o.closest&&o.closest(".th[data-id]");if(t&&t!==dg.el){const r=t.getBoundingClientRect(),after=(e.clientX<r.left+r.width/2)===(getComputedStyle(g).direction==="rtl");t.parentNode.insertBefore(dg.el,after?t.nextSibling:t)}});
-  const end=()=>{if(dg){P.order=[...g.querySelectorAll(".th[data-id]")].map(x=>x.dataset.id);if(P.clips.length){const ix=c=>P.order.indexOf(c.m);P.clips.sort((a,b)=>ix(a)-ix(b));layout()}saveSoon();cleanup();renderStart();toast("הסדר עודכן")}else cleanup()};
+  const end=()=>{if(dg){window.__dragEnd=Date.now();P.order=[...g.querySelectorAll(".th[data-id]")].map(x=>x.dataset.id);if(P.clips.length){const ix=c=>P.order.indexOf(c.m);P.clips.sort((a,b)=>ix(a)-ix(b));layout()}saveSoon();cleanup();renderStart();toast("הסדר עודכן")}else cleanup()};
   g.addEventListener("pointerup",end);g.addEventListener("pointercancel",end);
   g.addEventListener("touchmove",e=>{if(dg)e.preventDefault()},{passive:false});
   g.addEventListener("contextmenu",e=>{if(e.target.closest(".th"))e.preventDefault()})}
@@ -1250,6 +1250,16 @@ addEventListener("dragleave",()=>$("#drop").classList.remove("over"));
 addEventListener("drop",e=>{e.preventDefault();$("#drop").classList.remove("over");if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files,!$("#edit").hidden)});
 $("#go").onclick=smartSheet;
 $("#resume").onclick=()=>show("edit");
+/* עריכה ידנית: בלי קסם – קטעים נקיים לפי הסדר, ואתה בוחר הכל בעצמך */
+function manualEdit(focusId){const vis=orderVis();if(!vis.length)return;let fresh=false;
+  if(!P.clips.length){fresh=true;const st=Object.assign({},STYLES.calm,{img:3.5,T:.6});undo=[];redo=[];
+    P.ratio=ratioVal(startRatio)?startRatio:autoRatio();P.tracks=[...M.values()].filter(m=>m.kind==="audio").map(m=>({m:m.id,a:0,b:m.dur,vol:1}));
+    P.clips=vis.map((m,i)=>mkClip(m,st,i));P.clips.forEach(c=>{if(c.fa)autoFit(c)})}
+  else if(focusId&&!P.clips.some(c=>c.m===focusId)){const m=M.get(focusId);if(m){pushUndo();const c=mkClip(m,Object.assign({},STYLES.calm,{img:3.5,T:.6}),P.clips.length);if(c.fa)autoFit(c);P.clips.push(c)}}
+  layout();let i=focusId?P.clips.findIndex(c=>c.m===focusId):-1;if(i<0)i=0;sel=i;pos=L.s[i]+(i>0?L.T[i-1]:0)+.01;show("edit");saveSoon();
+  toast(fresh?"✏️ עריכה ידנית: בחר קטע למטה ובחר כלי – מעבר, אפקט, פילטר, מהירות, לופ ועוד":(isVid(P.clips[i])?"✏️ הסרטון נבחר. כאן יש מהירות, לופ, אפקט ועוד":"✏️ התמונה נבחרה. בחר כלי למטה"),4500)}
+$("#manB").onclick=()=>manualEdit();
+$("#grid").addEventListener("click",e=>{const t=e.target.closest(".th[data-id]");if(!t||e.target.closest("button"))return;if(Date.now()-(window.__dragEnd||0)<500)return;manualEdit(t.dataset.id)});
 $("#homeB").onclick=()=>show("start");
 $("#playB").onclick=()=>playing?pause():play();
 $("#expB").onclick=exportSheet;
