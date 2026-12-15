@@ -190,7 +190,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 עדכן עכשיו</button>
-  <div class="ver">גרסה 0.25.1 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.26.0 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>
@@ -2287,7 +2287,16 @@ function detectBeats(buf){
 const media=c=>M.get(c.m);
 const isVid=c=>{const m=media(c);return m&&m.kind==="video"};
 const lpN=c=>Math.max(1,Math.round(c.loop||1)),segD=c=>(c.b-c.a)/c.speed;
-const cdur=c=>isVid(c)?Math.max(.2,segD(c)*lpN(c)):c.dur;
+// וריאציות מהירות לכל סיבוב של לופ: כל סיבוב מנגן את כל הקטע לפי תבנית אחרת, לפי הסדר
+const LVARS=[["n","רגיל",[1]],["n-s-n","רגיל ← איטי ← רגיל",[1,.35,1]],["f-s-f","מהיר ← איטי ← מהיר",[2.5,.4,2.5]],["s-n","איטי ← רגיל",[.4,1]],["n-f","רגיל ← מהיר",[1,2.5]],["f-n-s","מהיר ← רגיל ← איטי",[2.5,1,.35]],["n-s-f","רגיל ← איטי ← מהיר",[1,.35,2.5]],["s","הכל איטי",[.4]],["f","הכל מהיר",[2.5]]];
+const LPC=new WeakMap();
+function lplan(c){const vs=(c.vars||[]).map(k=>LVARS.find(x=>x[0]===k)).filter(Boolean),n=lpN(c),len=Math.max(.05,c.b-c.a),sp=c.speed||1;
+  const key=[c.a,c.b,sp,n,c.pp?1:0,vs.map(v=>v[0]).join(",")].join("|");const h=LPC.get(c);if(h&&h.key===key)return h;
+  const pats=vs.length?vs.map(v=>v[2]):[[1]];const its=[];let T=0;
+  for(let k=0;k<n;k++){const pat=pats[k%pats.length],w=pat.map(x=>x<1?.6:1),W=w.reduce((a,b)=>a+b,0);let s0=0,d0=0;const parts=pat.map((x,j)=>{const l=len*w[j]/W,e=x*sp,d=l/e,pt={s0,len:l,sp:e,t0:d0,d};s0+=l;d0+=d;return pt});
+    its.push({t0:T,d:d0,parts,back:!!c.pp&&k%2===1,pat:k%pats.length});T+=d0}
+  const r={key,its,total:T};LPC.set(c,r);return r}
+const cdur=c=>isVid(c)?Math.max(.2,lplan(c).total):c.dur;
 function layout(){const n=P.clips.length,s=[],T=[];let t=0;
   for(let i=0;i<n;i++){s[i]=t;const c=P.clips[i];let d=0;
     if(i<n-1&&c.tr&&c.tr.t!=="none")d=Math.max(0,Math.min(c.tr.d,.45*cdur(c),.45*cdur(P.clips[i+1])));
@@ -2343,7 +2352,7 @@ function fillToMusic(){layout();const ML=musicLen();if(ML<=0||!P.clips.length)re
     if(endFx&&endFx!=="fadeIn")P.clips[P.clips.length-1].fx=endFx;else if(st.end)P.clips[P.clips.length-1].fx=st.end}
   // הקטע האחרון נגמר יחד עם השיר
   for(let g=0;g<3;g++){const over=L.total-ML;if(over<=.02)break;const z=P.clips[P.clips.length-1];
-    if(cdur(z)-over>=.8){if(isVid(z))z.b-=over*z.speed/lpN(z);else z.dur-=over}
+    if(cdur(z)-over>=.8){if(isVid(z))z.b-=over*(z.b-z.a)/Math.max(.05,cdur(z));else z.dur-=over}
     else if(z.rep&&P.clips.length>1){P.clips.pop();added--}else break;
     layout()}
   return added}
@@ -2358,7 +2367,7 @@ function fitToMusic(st,noStretch){st=st||STYLES[P.style]||STYLES.happy;layout();
   let S=0;for(let i=0;i<P.clips.length-1;i++){const c=P.clips[i];let T=L.T[i];const mid=S+cdur(c)-T/2;
     let b=nearest(beats,mid),d=b-mid;if(Math.abs(d)<=.7){
       if(!isVid(c)){if(c.dur+d>=1.2)c.dur+=d}
-      else if(!P.opts.full){const nb=c.b+d*c.speed/lpN(c);if(nb<=media(c).dur&&nb-c.a>=1.5*c.speed)c.b=nb}}
+      else if(!P.opts.full){const nb=c.b+d*(c.b-c.a)/Math.max(.05,cdur(c));if(nb<=media(c).dur&&nb-c.a>=1.5*c.speed)c.b=nb}}
     layout();S=L.s[i+1]}
   layout()}
 function nearest(arr,x){let lo=0,hi=arr.length-1;while(hi-lo>1){const md=(lo+hi)>>1;if(arr[md]<x)lo=md;else hi=md}return Math.abs(arr[lo]-x)<Math.abs(arr[hi]-x)?arr[lo]:arr[hi]}
@@ -2606,12 +2615,15 @@ const VE=new Map();
 function vel(c){let e=VE.get(c.id);if(!e){e=el("video");e.playsInline=true;e.preload="auto";e.src=media(c).url;e.muted=true;VE.set(c.id,e)}return e}
 function gcVideos(keep){for(const[id,e]of VE)if(!keep.has(id)){try{e.pause();e.removeAttribute("src");e.load()}catch(x){}VE.delete(id)}}
 // לופים: הקטע [a,b] חוזר lpN פעמים; בבומרנג כל חזרה שנייה הולכת אחורה
-function loopU(c,tau){const n=lpN(c);if(n<=1)return[tau,false];const sg=Math.max(.05,segD(c));let k=Math.floor(tau/sg),r=tau-k*sg;if(k>=n){k=n-1;r=sg}if(k<0){k=0;r=0}const back=!!c.pp&&k%2===1;return[back?sg-r:r,back]}
+// מחזיר [מיקום בתוך הקטע בשניות מקור (קדימה), האם הולך אחורה, מהירות רגעית]
+function loopU(c,tau){const pl=lplan(c),its=pl.its;let i=0;while(i<its.length-1&&tau>=its[i].t0+its[i].d)i++;const it=its[i];let r=clamp(tau-it.t0,0,it.d);
+  let j=0;while(j<it.parts.length-1&&r>=it.parts[j].t0+it.parts[j].d)j++;const pt=it.parts[j];const u=pt.s0+clamp(r-pt.t0,0,pt.d)*pt.sp,len=c.b-c.a;
+  return[it.back?len-u:u,it.back,pt.sp]}
 const backAt=(c,tau)=>!!c.rev!==loopU(c,tau)[1];
-const srcT=(c,tau)=>{const u=loopU(c,tau)[0];return c.rev?c.b-u*c.speed:c.a+u*c.speed};
+const srcT=(c,tau)=>{const u=loopU(c,tau)[0];return c.rev?c.b-u:c.a+u};
 function syncVideo(c,tau,active){const e=vel(c),m=media(c);const st=clamp(srcT(c,tau),0,Math.max(0,m.dur-.04));
   const bk=backAt(c,tau),v=active&&!bk?effV(c):0;e.muted=v<=0||exporting;if(!e.muted)e.volume=v;
-  if(playing&&active&&!bk){e.playbackRate=clamp(c.speed,.1,8);if(e.paused){if(Math.abs(e.currentTime-st)>.06)e.currentTime=st;e.play().catch(()=>{})}else if(Math.abs(e.currentTime-st)>(lpN(c)>1?.25:.4))e.currentTime=st}
+  if(playing&&active&&!bk){const rt=clamp(loopU(c,tau)[2],.1,8);if(Math.abs(e.playbackRate-rt)>.001)e.playbackRate=rt;if(e.paused){if(Math.abs(e.currentTime-st)>.06)e.currentTime=st;e.play().catch(()=>{})}else if(Math.abs(e.currentTime-st)>(lpN(c)>1?.25:.4))e.currentTime=st}
   else{if(!e.paused)e.pause();if(!e.seeking&&Math.abs(e.currentTime-st)>.04)e.currentTime=st}}
 async function seekExact(c,tau){const e=vel(c),m=media(c);if(e.readyState<1)await once(e,"loadedmetadata",6000);
   const st=clamp(srcT(c,tau),0,Math.max(0,m.dur-.05));
@@ -2938,7 +2950,7 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
   if(k==="dup"){pushUndo();const d=JSON.parse(JSON.stringify(c));d.id=uid();P.clips.splice(i+1,0,d);sel=i+1;return changed(true)}
   if(k==="del"){pushUndo();P.clips.splice(i,1);sel=Math.min(i,P.clips.length-1);closeSheet();return changed(true)}
   if(k==="mvL"||k==="mvR"){const j=i+(k==="mvL"?-1:1);if(j<0||j>=P.clips.length)return;pushUndo();[P.clips[i],P.clips[j]]=[P.clips[j],P.clips[i]];sel=j;return changed(true)}
-  if(k==="split"){const t=now(),tau=t-L.s[i];if(!(tau>.3&&cdur(c)-tau>.3)){toast("עמוד עם הסמן באמצע הקטע שרוצים לפצל");return}if(isVid(c)&&lpN(c)>1){toast("בסרטון עם לופים אי אפשר לפצל. החזר קודם את הלופים ל־1",4000);return}
+  if(k==="split"){const t=now(),tau=t-L.s[i];if(!(tau>.3&&cdur(c)-tau>.3)){toast("עמוד עם הסמן באמצע הקטע שרוצים לפצל");return}if(isVid(c)&&(lpN(c)>1||(c.vars&&c.vars.length))){toast("בסרטון עם לופים או וריאציות אי אפשר לפצל. החזר קודם את הלופים ל־1 ובטל את הוריאציות",4500);return}
     pushUndo();const d=JSON.parse(JSON.stringify(c));d.id=uid();if(isVid(c)){if(c.rev){const x=c.b-tau*c.speed;c.a=x;d.b=x}else{c.b=c.a+tau*c.speed;d.a=c.b}}else{d.dur=c.dur-tau;c.dur=tau}c.tr={t:"none",d:c.tr.d};P.clips.splice(i+1,0,d);return changed(true)}
   if(k==="dur"){const m=media(c);
     if(m.kind==="image"){const b=sheet("⏱️ כמה זמן התמונה מוצגת","גוררים כדי לקצר או להאריך את התמונה. הקליפ מתעדכן מיד.");slider(b,"אורך",.5,15,.1,c.dur,x=>x.toFixed(3)+" שנ'",x=>{c.dur=x;live()},.001)}
@@ -2983,7 +2995,8 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
     chipGrid(b,[["f","▶️ רגיל"],["r","⏪ הפוך (מהסוף להתחלה)"]],c.rev?"r":"f",x=>{c.rev=x==="r";live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()});speedBox(b,c);return}
   if(k==="loop"){const m=media(c);const b=sheet("🔄 לופ – חזרה על קטע","בוחרים קטע מתוך הסרטון (התחלה ואורך), ואז כמה פעמים הוא יחזור. \"בומרנג\" מנגן קדימה ואחורה לסירוגין, בלי קפיצה.");
     const info=el("div","row");info.style.cssText="font-size:14px;margin:4px 0 8px;font-weight:600";b.appendChild(info);
-    const upd=()=>{info.textContent="קטע של "+segD(c).toFixed(3)+" שניות × "+lpN(c)+" = "+fmt(cdur(c))+" בקליף"};
+    const upd=()=>{const vs=(c.vars||[]).map(k=>LVARS.find(x=>x[0]===k)).filter(Boolean),n=lpN(c);let t="קטע של "+(c.b-c.a).toFixed(3)+" שנ׳ מקור × "+n+" סיבובים = "+fmt(cdur(c))+" בקליף";
+      if(vs.length>1||(vs.length===1&&vs[0][0]!=="n")){const cnt=vs.map((v,i)=>Math.floor(n/vs.length)+(i<n%vs.length?1:0));t+=" · "+vs.map((v,i)=>cnt[i]+"× "+v[1]).filter((x,i)=>cnt[i]>0).join(" · ")}info.textContent=t};
     const go=()=>{live();renderTL();upd();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;play()};
     const sa=slider(b,"התחלת הקטע",0,Math.max(0,m.dur-.3),.05,c.a,x=>x.toFixed(3)+" שנ׳",x=>{const len=c.b-c.a;c.a=x;c.b=Math.min(m.dur,x+len);if(c.b-c.a<.3)c.b=Math.min(m.dur,c.a+.3);sl.value=c.b-c.a;sl.oninput()},.001);
     const sl=slider(b,"אורך הקטע",.3,Math.max(.3,m.dur),.05,c.b-c.a,x=>x.toFixed(3)+" שנ׳",x=>{c.b=Math.min(m.dur,c.a+x);upd()},.001);
@@ -2994,7 +3007,10 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
     btnRow(b,[1,2,3,5,10,20,50].map(x=>["×"+x,()=>{c.loop=x;n.value=x;n.oninput();go()}]));
     chipGrid(b,[["r","🔄 רגיל – שוב מההתחלה"],["p","בומרנג – הלוך וחזור"]],c.pp?"p":"r",x=>{c.pp=x==="p";go()});
     const nt=el("div","row");nt.style.cssText="font-size:12.5px;color:var(--mut)";nt.textContent="בבומרנג, בחלק שהולך אחורה אין קול.";b.appendChild(nt);upd();
-    const rh=el("div","row");rh.style.cssText="font-size:12.5px;color:var(--mut)";rh.textContent="שים לב: מהירות משתנה (למטה) מחלקת את הסרטון לחלקים ומבטלת את הלופ.";b.appendChild(rh);speedBox(b,c);return}
+    const vh=el("div","row");vh.style.cssText="margin:14px 0 2px;font-weight:700;font-size:15px";vh.textContent="⏩ וריאציות מהירות לסיבובים (אפשר לבחור כמה)";b.appendChild(vh);
+    const vn=el("div","row");vn.style.cssText="font-size:12.5px;color:var(--mut);margin-bottom:6px";vn.textContent="כל סיבוב של הלופ מנגן את כל הקטע לפי וריאציה, והן מתחלפות לפי הסדר שבחרת. למשל 20 סיבובים עם 2 וריאציות = 10 מכל אחת. האורך הכולל מחושב לבד.";b.appendChild(vn);
+    const vg=el("div","gridc");vg.style.gridTemplateColumns="1fr 1fr";const drawV=()=>{vg.innerHTML="";const cur=c.vars||[];for(const v of LVARS){const k=cur.indexOf(v[0]);const bt=el("button","chip"+(k>=0?" on":""),(k>=0?(k+1)+". ":"")+v[1]);bt.onclick=()=>{const a=(c.vars||[]).slice(),x=a.indexOf(v[0]);if(x>=0)a.splice(x,1);else a.push(v[0]);c.vars=a;drawV();go()};vg.appendChild(bt)}};drawV();b.appendChild(vg);
+    btnRow(b,[["נקה וריאציות",()=>{c.vars=[];drawV();go()}]]);return}
   if(k==="crop")return cropStart(c);
   if(k==="vol"||k==="mix")return mixSheet(k==="vol"&&c?c.m:null);
   if(k==="ratio"){const b=sheet("📐 צורת המסך","יוטיוב הוא מסך מלא לרוחב. שורטס וסטטוס הם לאורך. אפשר גם לכתוב מידה חופשית משלך.");
@@ -3122,7 +3138,7 @@ async function mixAudio(total,note,SR){SR=SR||48000;const vids=P.clips.map((c,i)
   const oc=new OfflineAudioContext(2,Math.ceil(total*SR),SR);scheduleMusic(oc,oc.destination,0,0,total);
   for(const{c,i}of vids){const m=media(c);if(!m.abuf)continue;const g=oc.createGain();g.connect(oc.destination);
     const s=L.s[i],d=cdur(c),fi=Math.max(.03,i>0?L.T[i-1]:0),fo=Math.max(.03,L.T[i]||0);const ev=effV(c);g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(ev,s+fi);g.gain.setValueAtTime(ev,Math.max(s+fi,s+d-fo));g.gain.linearRampToValueAtTime(0,s+d);
-    const n=lpN(c),sg=segD(c);for(let k=0;k<n;k++){if(c.pp&&k%2)continue;const src=oc.createBufferSource();src.buffer=m.abuf;src.playbackRate.value=c.speed;src.connect(g);src.start(s+k*sg,c.a,Math.max(.05,c.b-c.a))}}
+    for(const it of lplan(c).its){if(it.back)continue;for(const pt of it.parts){const src=oc.createBufferSource();src.buffer=m.abuf;src.playbackRate.value=pt.sp;src.connect(g);src.start(s+it.t0+pt.t0,c.a+pt.s0,Math.max(.02,pt.len))}}}
   return await oc.startRendering()}
 /* ---------- קול לקובץ כשאין מקודד AAC (אייפון): מקליטים את הקול ב־MediaRecorder ושולפים ממנו את ה־AAC ---------- */
 const isApple=/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)&&!/Android/.test(navigator.userAgent);
