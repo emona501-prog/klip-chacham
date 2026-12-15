@@ -687,6 +687,7 @@ function renderStart(){const all=[...M.values()],im=all.filter(m=>m.kind==="imag
   const g=$("#grid");g.innerHTML="";for(const m of[...orderVis(),...all.filter(x=>x.kind==="audio")]){const d=el("div","th"+(m.kind==="audio"?" au":""));if(m.kind!=="audio")d.dataset.id=m.id;
     if(m.kind==="audio")d.innerHTML="🎵<span></span>",d.querySelector("span").textContent=m.name;else d.innerHTML='<img draggable="false" src="'+m.thumb+'">'+(m.kind==="video"?'<span class="k">▶ '+fmt(m.dur)+"</span>":"");
     if(m.kind==="video"){const on=defVol(m)>0,sb=el("button","snd",on?"🔊":"🔇");sb.title=on?"השתק סרטון זה":"השמע את קול הסרטון";sb.onclick=e=>{e.stopPropagation();setMediaVol(m.id,defVol(m)>0?0:1);saveSoon();renderStart();toast(defVol(m)>0?"הסרטון יושמע עם קול":"הסרטון הושתק")};d.appendChild(sb)}
+    if(m.kind!=="audio")d.appendChild(el("span","ed","✏️"));
     const x=el("button","x","✕");x.onclick=()=>removeMedia(m.id);d.appendChild(x);g.appendChild(d)}
   let p=0,l=0;for(const m of all){if(m.kind==="audio")continue;if(m.w>m.h*1.1)l++;else p++}
   const tip=$("#tipOri");tip.hidden=!(p&&l);if(p&&l)tip.textContent="💡 יש כאן "+p+" לאורך ו-"+l+" לרוחב. קליפ יוצא הכי יפה כשכולם באותו כיוון, אבל אל דאגה: אני משלים רקע מתאים לכל תמונה שלא מתאימה.";
@@ -698,7 +699,7 @@ function renderStart(){const all=[...M.values()],im=all.filter(m=>m.kind==="imag
   $("#lenSec").hidden=!vi;chipRow($("#lenC"),[["short","✂️ מקוצר חכם"],["full","🎬 מלא, באורך המקורי"]],P.opts.full?"full":"short",k=>{P.opts.full=k==="full";saveSoon();renderStart()});
   $("#dragTip").hidden=(im+vi)<2;
   chipRow($("#vmodeC"),[["auto","🎵 אוטומטי + רגעי דיבור"],["on","🔊 עם קול"],["off","🔇 בלי קול"]],P.opts.vmode||"auto",k=>{P.opts.vmode=k;P.vm={};P.clips.forEach(c=>{if(isVid(c))c.vol=defVol(media(c))});saveSoon();renderStart()});
-  $("#go").disabled=!(im+vi);$("#manB").disabled=!(im+vi);$("#manTip").hidden=!(im+vi);$("#eyeB").hidden=!(im+vi)||$("#start").hidden;$("#resume").hidden=!P.clips.length;renderProjects()}
+  $("#go").disabled=!(im+vi);$("#manB").disabled=!(im+vi);$("#manB2").hidden=!(im+vi);$("#manTip").hidden=!(im+vi);$("#eyeB").hidden=!(im+vi)||$("#start").hidden;$("#resume").hidden=!P.clips.length;renderProjects()}
 let startRatio="auto";
 async function removeMedia(id){const m=M.get(id);if(!m)return;M.delete(id);URL.revokeObjectURL(m.url);idb("files","readwrite",s=>s.delete(id));
   P.clips=P.clips.filter(c=>c.m!==id);P.tracks=P.tracks.filter(t=>t.m!==id);saveSoon();renderStart()}
@@ -1258,7 +1259,7 @@ function manualEdit(focusId){const vis=orderVis();if(!vis.length)return;let fres
   else if(focusId&&!P.clips.some(c=>c.m===focusId)){const m=M.get(focusId);if(m){pushUndo();const c=mkClip(m,Object.assign({},STYLES.calm,{img:3.5,T:.6}),P.clips.length);if(c.fa)autoFit(c);P.clips.push(c)}}
   layout();let i=focusId?P.clips.findIndex(c=>c.m===focusId):-1;if(i<0)i=0;sel=i;pos=L.s[i]+(i>0?L.T[i-1]:0)+.01;show("edit");saveSoon();
   toast(fresh?"✏️ עריכה ידנית: בחר קטע למטה ובחר כלי – מעבר, אפקט, פילטר, מהירות, לופ ועוד":(isVid(P.clips[i])?"✏️ הסרטון נבחר. כאן יש מהירות, לופ, אפקט ועוד":"✏️ התמונה נבחרה. בחר כלי למטה"),4500)}
-$("#manB").onclick=()=>manualEdit();
+$("#manB").onclick=()=>manualEdit();$("#manB2").onclick=()=>manualEdit();
 $("#grid").addEventListener("click",e=>{const t=e.target.closest(".th[data-id]");if(!t||e.target.closest("button"))return;if(Date.now()-(window.__dragEnd||0)<500)return;manualEdit(t.dataset.id)});
 $("#homeB").onclick=()=>show("start");
 $("#playB").onclick=()=>playing?pause():play();
