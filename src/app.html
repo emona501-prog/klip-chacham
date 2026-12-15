@@ -168,6 +168,13 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
 .cropov .h:before{content:"";position:absolute;inset:-14px}
 .txov{position:absolute;z-index:5;touch-action:none;cursor:move}
 .txov .tbox{position:absolute;border:2px dashed #fff;border-radius:6px;box-shadow:0 0 0 1px #0008;pointer-events:none}
+.trim{position:relative;height:64px;border-radius:10px;overflow:hidden;background:#000;direction:ltr;touch-action:none;margin-top:8px}
+.trim .strip{position:absolute;inset:0;display:flex}.trim .strip img{flex:1;min-width:0;height:100%;object-fit:cover}
+.trim .sh{position:absolute;top:0;bottom:0;background:#000b;pointer-events:none}.trim .sh.l{left:0}.trim .sh.r{right:0}
+.trim .win{position:absolute;top:0;bottom:0;border:3px solid #ec4899;border-radius:8px;box-sizing:border-box;cursor:grab}
+.trim .tk{position:absolute;top:-3px;bottom:-3px;width:22px;background:#ec4899;display:block}.trim .tk.l{left:-3px;border-radius:7px 0 0 7px}.trim .tk.r{right:-3px;border-radius:0 7px 7px 0}
+.trim .tk:after{content:"";position:absolute;left:9px;top:35%;bottom:35%;width:4px;border-radius:2px;background:#fff}
+.trim .tk:before{content:"";position:absolute;inset:-6px -12px}
 </style>
 </head>
 <body>
@@ -192,7 +199,7 @@ input[type=range]{flex:1;accent-color:var(--a2);height:28px;min-width:0}
   <button id="resume" class="btn sm" hidden>↩️ חזרה לקליפ שבעריכה</button>
   <button id="introB" class="btn sm" style="margin-top:8px">🎬 סרטון הפתיחה</button>
   <button id="updB" class="btn sm" style="margin-top:8px">🔄 עדכן עכשיו</button>
-  <div class="ver">גרסה 0.27.0 · חי אפליקציות 💜</div>
+  <div class="ver">גרסה 0.28.0 · חי אפליקציות 💜</div>
 </div>
 
 <div id="edit" class="screen" hidden>

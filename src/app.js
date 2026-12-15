@@ -587,10 +587,10 @@ async function decSeek(c,tau){let d=VD.get(c.id);const m=media(c);
   catch(e){console.warn("fast export off for",m.name,e);m.noDec=true;if(d){vdFree(d)}return false}}
 
 function rotM(c){const k=((c.rot%4)+4)%4;const R=[[1,0,0,1],[0,-1,1,0],[-1,0,0,-1],[0,1,-1,0]][k];let[a,b,cc,d]=R;if(c.flip){a=-a;b=-b}return new Float32Array([a,b,cc,d])}
-function motionAt(c,p,fill,oa){const mk=c.mk==null?1:c.mk,k=(fill?1:.75)*mk;const zb=fill?1+.16*mk:1;p=p*p*(3-2*p)*.6+p*.4;switch(c.motion){
-  case"in":return[1+.2*k*p,0,0];case"out":return[1+.2*k*(1-p),0,0];
-  case"left":return[zb,(.5-p)*.15*oa*k,0];case"right":return[zb,(p-.5)*.15*oa*k,0];
-  case"up":return[zb,0,(.5-p)*.15*k];case"down":return[zb,0,(p-.5)*.15*k];default:return[1,0,0]}}
+function motionAt(c,p,fill,oa){const mk=c.mk==null?1:c.mk,k=(fill?1:.8)*mk;const zb=fill?1+.3*mk:1;p=p*p*(3-2*p)*.5+p*.5;switch(c.motion){
+  case"in":return[1+.38*k*p,0,0];case"out":return[1+.38*k*(1-p),0,0];
+  case"left":return[zb,(.5-p)*.26*oa*k,0];case"right":return[zb,(p-.5)*.26*oa*k,0];
+  case"up":return[zb,0,(.5-p)*.26*k];case"down":return[zb,0,(p-.5)*.26*k];default:return[1,0,0]}}
 function hex3(h){const n=parseInt((h||"#000000").slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
 /* מצייר קטע אחד אל יעד */
 function renderClip(c,tau,target,slot){const m=media(c);let tex=null;
@@ -644,7 +644,7 @@ function drawViz(t){const z=P.viz;if(!z||z.type==="none"||!P.tracks.length)retur
     for(let k=0;k<VB;k++){const x=Math.round(sp.data[f*VB+k]*g*255);if(x>vizBuf[k])vizBuf[k]=x}}
   const u=PR.viz.u;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.useProgram(PR.viz.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,vizTex);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,VB,1,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,vizBuf);gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);gl.uniform1i(u.uV,0);
-  const zs=z.s||1;gl.uniform4f(u.uR,z.x,z.y,z.w*zs,z.h*zs);gl.uniform1f(u.uOA,cv.width/cv.height);gl.uniform1f(u.uOp,z.op);gl.uniform1f(u.uN,z.n);gl.uniform1f(u.uT,t);let bs=0;for(let k=0;k<6;k++)bs+=vizBuf[k];gl.uniform1f(u.uBass,bs/1530);gl.uniform1f(u.uRef,z.ref===false?0:1);gl.uniform1f(u.uSym,z.sym===false?0:1);gl.uniform1f(u.uGl,z.glow==null?.7:z.glow);
+  const zs=z.s||1;if(z.type==="frame")gl.uniform4f(u.uR,.5,.5,1,1);else gl.uniform4f(u.uR,z.x,z.y,z.w*zs,z.h*zs);gl.uniform1f(u.uOA,cv.width/cv.height);gl.uniform1f(u.uOp,z.op);gl.uniform1f(u.uN,z.n);gl.uniform1f(u.uT,t);let bs=0;for(let k=0;k<6;k++)bs+=vizBuf[k];gl.uniform1f(u.uBass,bs/1530);gl.uniform1f(u.uRef,z.ref===false?0:1);gl.uniform1f(u.uSym,z.sym===false?0:1);gl.uniform1f(u.uGl,z.glow==null?.7:z.glow);
   gl.uniform1i(u.uSt,Math.max(0,VIZ_T.findIndex(x=>x[0]===z.type)-1));gl.uniform1i(u.uCo,Math.max(0,VIZ_C.findIndex(x=>x[0]===z.col)));
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);quadDraw();gl.disable(gl.BLEND)}
 /* מכין את מה שצריך סביב זמן t (וידאו במקום הנכון, התמונה הבאה נטענת) */
@@ -793,7 +793,7 @@ $("#shClose").onclick=()=>closeSheet();
 function sheetBack(){if(sheetTrail.length){const p=sheetTrail.pop();trailBack=true;curOpen=p;p.f();return}closeSheet()}
 $("#shBack").onclick=sheetBack;$("#shQ").onclick=()=>{$("#shHelp").hidden=!$("#shHelp").hidden};
 function slider(host,label,min,max,step,val,show,on,fine){const r=el("div","row"),a=el("span",null,label),i=el("input"),v=el("span","val",show(val));i.type="range";i.min=min;i.max=max;i.step=fine?Math.min(step,fine):step;i.value=val;
-  i.oninput=()=>{const x=+i.value;v.textContent=show(x);on(x)};
+  i.oninput=()=>{const x=+i.value;v.textContent=show(x);on(x);v.textContent=show(+i.value)};
   if(fine){r.classList.add("fine");const mk=(sg,t)=>{const bt=el("button","fb",t);let tm=null,n=0;const dec=Math.max(0,-Math.floor(Math.log10(fine)+1e-9));
       const stepOnce=()=>{const k=n>25?100:n>10?10:1;let x=clamp(+i.value+sg*fine*k,min,max);x=+x.toFixed(dec);i.value=x;i.oninput();n++};
       const stop=()=>{if(tm){clearTimeout(tm);clearInterval(tm);tm=null;n=0;i.onchange&&i.onchange()}};
@@ -823,6 +823,8 @@ function openTool(k){curOpen={id:"t:"+k,f:()=>openTool(k)};const c=P.clips[sel],
   if(k==="dur"){const m=media(c);
     if(m.kind==="image"){const b=sheet("⏱️ כמה זמן התמונה מוצגת","גוררים כדי לקצר או להאריך את התמונה. הקליפ מתעדכן מיד.");slider(b,"אורך",.5,15,.1,c.dur,x=>x.toFixed(3)+" שנ'",x=>{c.dur=x;live()},.001)}
     else{const b=sheet("⏱️ חיתוך הסרטון","בוחרים מאיפה הסרטון מתחיל ואיפה הוא נגמר. התמונה קופצת למקום שבחרת כדי שתראה בדיוק.");
+      const mode=localStorage.getItem("klip.trimMode")||"drag";chipGrid(b,[["drag","✂️ גרירה"],["sl","⏱️ סרגלים מדויקים"]],mode,k=>{try{localStorage.setItem("klip.trimMode",k)}catch(e){}openTool("dur")});
+      if(mode==="drag"){trimDrag(b,c,m);return}
       const s1=slider(b,"התחלה",0,m.dur,.05,c.a,fmtMs,x=>{c.a=Math.min(x,c.b-.3);s1.value=c.a;live();pos=L.s[sel]+(sel>0?L.T[sel-1]:0)+.01;redraw();inf()},.001);
       const s2=slider(b,"סוף",0,m.dur,.05,c.b,fmtMs,x=>{c.b=Math.max(x,c.a+.3);s2.value=c.b;live();pos=Math.max(0,L.s[sel]+cdur(c)-.05);redraw();inf()},.001);
       const info=el("div","row");b.appendChild(info);const inf=()=>info.textContent="אורך הקטע בקליפ: "+cdur(c).toFixed(3)+" שניות (מתוך "+m.dur.toFixed(3)+")";inf()}return}
@@ -1311,6 +1313,22 @@ function speedBox(b,c,after){const h=el("div","row");h.style.cssText="margin:14p
     if(lpN(c)>1){c.loop=1;c.pp=false}openTool("split");const d=P.clips[i+1];if(d)d.tr={t:"none",d:d.tr.d};P.clips[i].tr={t:"none",d:P.clips[i].tr.d};changed(true);toast("✂️ נחתך. עכשיו בחר חלק למטה ושנה לו מהירות",3500);after&&after()}]])}
 
 
+/* ---------- חיתוך סרטון בגרירה: פס תמונות עם ידיות ---------- */
+async function stripOf(m){if(m.strip)return m.strip;if(m._stripP)return m._stripP;m._stripP=(async()=>{const out=[];try{const v=document.createElement("video");v.muted=true;v.playsInline=true;v.preload="auto";v.src=m.url;
+    await new Promise((r,j)=>{v.onloadeddata=r;v.onerror=j;setTimeout(r,4000)});const N=10,cw=64,ch=Math.round(cw*(v.videoHeight||9)/(v.videoWidth||16))||64,cn=document.createElement("canvas");cn.width=cw;cn.height=ch;const x=cn.getContext("2d");
+    for(let i=0;i<N;i++){v.currentTime=Math.min(m.dur-.05,(i+.5)/N*m.dur);await new Promise(r=>{const t=setTimeout(r,1500);v.onseeked=()=>{clearTimeout(t);r()}});try{x.drawImage(v,0,0,cw,ch);out.push(cn.toDataURL("image/jpeg",.6))}catch(e){}}
+    v.removeAttribute("src");v.load()}catch(e){}m.strip=out;return out})();return m._stripP}
+function trimDrag(b,c,m){const w=el("div","trim");w.innerHTML='<div class="strip"></div><div class="sh l"></div><div class="sh r"></div><div class="win"><b class="tk l"></b><b class="tk r"></b></div>';b.appendChild(w);
+  const lab=el("div","row");lab.style.cssText="justify-content:space-between;font-size:13.5px;direction:ltr;margin-top:6px";b.appendChild(lab);
+  const nt=el("div","row");nt.style.cssText="font-size:12.5px;color:var(--mut)";nt.textContent="גוררים את הידית השמאלית או הימנית כדי לקצר מההתחלה או מהסוף, וגוררים את האמצע כדי להזיז את כל הקטע. לדיוק של אלפית שנייה עוברים ל\"סרגלים מדויקים\".";b.appendChild(nt);
+  stripOf(m).then(a=>{const st=w.querySelector(".strip");st.innerHTML="";for(const u of a){const im=el("img");im.src=u;st.appendChild(im)}});
+  const D=m.dur,MIN=.3,place=()=>{const L0=c.a/D*100,R0=(1-c.b/D)*100,win=w.querySelector(".win");win.style.left=L0+"%";win.style.right=R0+"%";w.querySelector(".sh.l").style.width=L0+"%";w.querySelector(".sh.r").style.width=R0+"%";
+    lab.innerHTML="";const f=x=>x.toFixed(2)+"s",a=el("span","",f(c.a)),mid=el("b","",(c.b-c.a).toFixed(2)+"s"),z=el("span","",f(c.b));lab.append(a,mid,z)};place();
+  let st=null;w.addEventListener("pointerdown",e=>{const h=e.target.closest(".tk"),inWin=e.target.closest(".win");if(!h&&!inWin)return;e.preventDefault();st={k:h?(h.classList.contains("l")?"l":"r"):"m",x:e.clientX,a:c.a,b:c.b,W:w.clientWidth};if(playing)pause();try{w.setPointerCapture(e.pointerId)}catch(q){}});
+  w.addEventListener("pointermove",e=>{if(!st)return;const d=(e.clientX-st.x)/st.W*D;// הפס משמאל לימין כמו ציר זמן
+    if(st.k==="l")c.a=clamp(st.a+d,0,c.b-MIN);else if(st.k==="r")c.b=clamp(st.b+d,c.a+MIN,D);else{const len=st.b-st.a;const a=clamp(st.a+d,0,D-len);c.a=a;c.b=a+len}
+    place();live();const i=P.clips.indexOf(c);pos=st.k==="r"?Math.max(0,L.s[i]+cdur(c)-.05):L.s[i]+(i>0?L.T[i-1]:0)+.01;redraw()});
+  const up=()=>{if(st){st=null;renderTL();saveSoon()}};w.addEventListener("pointerup",up);w.addEventListener("pointercancel",up)}
 /* ---------- גזירה במספריים: גוררים את הצדדים על המסך ---------- */
 let CROP_RECT=null,cropOv=null,cropLock=0,cropRaf=0;
 function cropStart(c){if(playing)pause();const i=P.clips.indexOf(c);layout();if(!(pos>=L.s[i]&&pos<L.s[i]+cdur(c)))pos=L.s[i]+(i>0?L.T[i-1]:0)+.05;
@@ -1351,7 +1369,9 @@ function cropEnd(){const c=cropStart.c;cropEdit=null;cancelAnimationFrame(cropRa
 const FONTS=[["SecularOne","סקולר"],["Rubik","רוביק"],["Heebo","היבו שחור"],["SuezOne","סואץ"],["VarelaRound","וראלה עגול"],["Fredoka","פרדוקה"],["PlaypenSansHebrew","כתב יד"],["Karantina","קרנטינה"],["AmaticSC","אמטיק"],["FrankRuhlLibre","פרנק רוהל"],["DavidLibre","דוד"],["Bellefair","בלפייר"],["Alef","אלף"],["NotoRashiHebrew","כתב רש״י"],["Solitreo","סוליטראו"],
   ["RubikBubbles","בועות"],["RubikGlitch","גליץ'"],["RubikWetPaint","צבע נוזל"],["RubikPuddles","שלוליות"],["RubikBeastly","מפלצתי"],["RubikMoonrocks","סלעי ירח"],["RubikVinyl","ויניל"],["RubikGemstones","יהלומים"],["RubikDoodleShadow","שרבוט צל"],["RubikBurned","שרוף"],["RubikStorm","סערה"],["RubikSprayPaint","ספריי"],["RubikMarkerHatch","טוש"],["RubikIso","תלת־ממד"],["RubikScribble","קשקוש"],["RubikMaze","מבוך"],["RubikMicrobe","חיידקים"],["RubikDirt","מלוכלך"],["Rubik80sFade","שנות ה־80"],["RubikPixels","פיקסלים"]];
 const FST={};// מצב טעינה לכל פונט
-function fontLoad(f){if(FST[f])return FST[f];const ff=new FontFace("kf_"+f,"url(fonts/"+f+".woff2)");FST[f]=ff.load().then(x=>{document.fonts.add(x);FST[f].ok=true;redraw();return true}).catch(()=>false);return FST[f]}
+function fontLoad(f){if(FST[f])return FST[f];const srcs=["fonts/"+f+".woff2","https://emona501-prog.github.io/klip-chacham/fonts/"+f+".woff2","https://raw.githubusercontent.com/emona501-prog/klip-chacham/main/fonts/"+f+".woff2"];
+  const tryAt=async i=>{if(i>=srcs.length)return false;try{const x=await new FontFace("kf_"+f,"url("+srcs[i]+") format('woff2')").load();document.fonts.add(x);FST[f].ok=true;redraw();if(textList.refresh)textList.refresh();return true}catch(e){return tryAt(i+1)}};
+  FST[f]=tryAt(0);return FST[f]}
 const fontOk=f=>FST[f]&&FST[f].ok;
 const TGRAD={none:null,gold:["#fff7cc","#ffd54a","#c8921a","#ffe9a0"],silver:["#ffffff","#d9dde3","#8e96a3","#f1f3f6"],fire:["#fff36b","#ff9a1f","#e0251b"],rainbow:"rainbow",ocean:["#c9f6ff","#36c6f0","#1b5fd1"],pink:["#ffe1f1","#ff6fb5","#b5179e"],mint:["#eafff5","#4ee6a5","#0f9d6b"],sunset:["#ffd36e","#ff7a59","#a73cff"]};
 const TGRAD_N=[["none","צבע אחד"],["gold","זהב"],["silver","כסף"],["fire","אש"],["rainbow","קשת"],["ocean","ים"],["pink","ורוד"],["mint","מנטה"],["sunset","שקיעה"]];

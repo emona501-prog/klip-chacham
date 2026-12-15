@@ -46,6 +46,7 @@ jobs:
           for f in ['icon-192.png','icon-512.png','manifest.json','intro.mp4']:
               if os.path.exists(f):shutil.copy(f,d+'/'+f)
           if os.path.isdir('icons'):shutil.copytree('icons',d+'/icons',dirs_exist_ok=True)
+          if os.path.isdir('fonts'):shutil.copytree('fonts',d+'/fonts',dirs_exist_ok=True)
           v=re.search(r'class="ver">\D*(\d+\.\d+\.\d+)',s).group(1)
           open(os.environ['GITHUB_OUTPUT'],'a').write('v='+v+'\n')
           print('version',v)
