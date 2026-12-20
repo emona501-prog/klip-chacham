@@ -708,7 +708,7 @@ let rdH=0;
 function redraw(){if(exporting||playing)return;layout();pos=clamp(pos,0,L.total);prepare(pos);drawFrame(pos);updTransport(pos);
   // וידאו שעדיין זז למקום: מציירים שוב כשהוא מוכן
   clearTimeout(rdH);const f=frameAt(pos);if(f){const ids=[f.a,f.b].filter(i=>i>=0).map(i=>P.clips[i]).filter(isVid);if(ids.some(c=>{const e=vel(c);return e.seeking||e.readyState<2}))rdH=setTimeout(redraw,120)}}
-function updTransport(t){$("#tm").textContent=fmt(t)+" / "+fmt(L.total);if(!seeking)$("#seek").value=L.total?Math.round(t/L.total*1000):0;
+function updTransport(t){$("#tm").textContent=fmt(t)+" / "+fmt(L.total);if(!seeking)$("#seek").value=L.total?Math.round(t/L.total*1000):0;const tt=$("#tlT");if(tt)tt.innerHTML="<b>"+t.toFixed(1)+"</b><span>סה״כ "+fmt(L.total)+"</span>";if(!tlUser)tlScroll(t);
   const f=frameAt(t),cur=f?(f.b>=0&&f.p>.5?f.b:f.a):-1;if(cur!==updTransport.c){updTransport.c=cur;document.querySelectorAll(".cl").forEach((e,i)=>e.classList.toggle("cur",i===cur))}}
 let seeking=false;
 
@@ -795,12 +795,20 @@ function fitCanvas(){const oa=outAspect(),sh=720;let w,h;if(oa>=1){h=sh;w=Math.r
 addEventListener("resize",()=>{fitCanvas();redraw()});
 
 /* ---------- ציר הקטעים ---------- */
-function renderTL(){const h=$("#tl");h.innerHTML="";P.clips.forEach((c,i)=>{const m=media(c),d=el("button","cl"+(i===sel?" sel":""));
-    d.innerHTML='<img src="'+(m.thumb||"")+'"><span class="d">'+cdur(c).toFixed(1)+"</span>"+(m.kind==="video"?'<span class="v">🎞️</span>':"")+(isVid(c)&&lpN(c)>1?'<span class="lp">×'+lpN(c)+'</span>':"");
-    d.onclick=()=>{sel=i;renderTL();renderTools();if(!(now()>=L.s[i]&&now()<L.s[i]+cdur(c)-(L.T[i]||0)))seek(L.s[i]+(i>0?L.T[i-1]:0)+.01)};h.appendChild(d);
-    if(i<P.clips.length-1){const t=TR.find(x=>x[0]===c.tr.t)||TR[0],b=el("button","trb"+(c.tr.t==="none"?" off":""),'<img src="icons/tr/'+t[0]+'.jpg" alt="">');b.title=t[1];b.onclick=()=>{sel=i;renderTL();renderTools();openTool("trans")};h.appendChild(b)}});
-  const a=el("button","addc","+");a.onclick=()=>pickFiles(true);h.appendChild(a);updTransport.c=-2;updTransport(now());
-  const s=h.querySelector(".sel");if(s)s.scrollIntoView({block:"nearest",inline:"nearest"})}
+/* ציר זמן בסגנון רצועת סרט: כל קטע ברוחב לפי האורך שלו, הסמן קבוע באמצע, וגלילה = מעבר בזמן */
+let PPS=36,tlSync=false,tlUser=false;
+function renderTL(){const h=$("#tl");h.innerHTML="";layout();const n=P.clips.length;
+  const tot=L.total||1;PPS=clamp(Math.round(2400/Math.max(8,tot)),14,60);
+  h.appendChild(el("div","tlpad"));const row=el("div","tlrow");h.appendChild(row);
+  P.clips.forEach((c,i)=>{const m=media(c),w=Math.max(18,((i<n-1?L.s[i+1]:L.s[i]+cdur(c))-L.s[i])*PPS);const d=el("button","cl"+(i===sel?" sel":"")+(c.outro?" out":""));d.style.width=w+"px";
+    d.style.backgroundImage="url('"+(m.thumb||"")+"')";
+    d.innerHTML=(c.outro?'<span class="v">🎬</span>':m.kind==="video"?'<span class="v">🎞️</span>':"")+(isVid(c)&&lpN(c)>1?'<span class="lp">×'+lpN(c)+'</span>':"")+(i===sel?'<span class="d">'+cdur(c).toFixed(1)+"s</span>":"");
+    d.onclick=()=>{sel=i;renderTL();renderTools();if(!(now()>=L.s[i]&&now()<L.s[i]+cdur(c)-(L.T[i]||0)))seek(L.s[i]+(i>0?L.T[i-1]:0)+.01)};row.appendChild(d);
+    if(i<n-1){const t=TR.find(x=>x[0]===c.tr.t)||TR[0],wrap=el("div","trw"),b=el("button","trb"+(c.tr.t==="none"?" off":""),'<img src="icons/tr/'+t[0]+'.jpg" alt="">');b.title=t[1];b.onclick=e=>{e.stopPropagation();sel=i;renderTL();renderTools();openTool("trans")};wrap.appendChild(b);row.appendChild(wrap)}});
+  h.appendChild(el("div","tlpad"));updTransport.c=-2;updTransport(now());tlScroll(now())}
+function tlScroll(t){const h=$("#tl");if(!h||!h.firstChild)return;tlSync=true;h.scrollLeft=t*PPS;requestAnimationFrame(()=>tlSync=false)}
+$("#tl").addEventListener("scroll",()=>{if(tlSync)return;const t=clamp($("#tl").scrollLeft/PPS,0,L.total||0);if(playing)pause();pos=t;tlUser=true;redraw();tlUser=false},{passive:true});
+$("#tlAdd").onclick=()=>pickFiles(true);
 function renderMusicBar(){const n=P.tracks.length;$("#musicTx").textContent=n?(n===1?(M.get(P.tracks[0].m)||{}).name:n+" שירים")+" · "+fmt(musicLen()):"בלי מוזיקה · הקש כדי להוסיף שיר"}
 const TOOLS=[["add","➕","הוסף",1],["auto","🎲","סידור חכם",1],["ratio","📐","צורת מסך",1],["music","🎵","מוזיקה",1],["mix","🔉","קול",1],["viz","📊","גלי קול",1],["text","✏️","טקסט",1],0,
   ["dur","⏱️","אורך"],["split","✂️","פיצול"],["trans","🔀","מעבר"],["crop","⛶","גזירה"],["bg","🖼️","גודל וחיתוך"],["adj","🎚️","התאמה"],["filt","🔮","פילטר"],["fx","🪄","אפקט"],["mot","🎥","תנועה"],["speed","⏩","מהירות"],["loop","🔄","לופ"],["rot","⟳","סיבוב"],["flip","⇋","היפוך"],["dup","⧉","שכפול"],["mvL","◀","הזז"],["mvR","▶","הזז"],["del","🗑️","מחיקה"]];
